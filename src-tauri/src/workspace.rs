@@ -10,7 +10,12 @@ use tempfile::NamedTempFile;
 
 const MAX_JSON_BYTES: u64 = 128 * 1024 * 1024;
 const HISTORY_LIMIT: usize = 10;
+const GLOBAL_SPLIT_BACKUP: &str = "全局通用分表前";
 static BACKUP_SEQUENCE: AtomicU64 = AtomicU64::new(0);
+
+fn is_global_split_backup(record: &Value) -> bool {
+    record["reason"].as_str() == Some(GLOBAL_SPLIT_BACKUP)
+}
 
 pub fn read(root: &Path, store: &str, key: &str) -> Result<Value, String> {
     match (store, key) {
@@ -53,16 +58,17 @@ fn backup_history(directory: &Path) -> Result<Value, String> {
         let name = entry.file_name().to_string_lossy().into_owned();
         let Some(id) = name.strip_suffix(".json").filter(|id| valid_id(id)) else { continue; };
         let record = read_json(&entry.path());
-        let (saved_at, count, error) = match record {
+        let (saved_at, count, reason, error) = match record {
             Ok(Some(mut record)) => {
                 let saved_at = record["savedAt"].as_u64().unwrap_or(0);
                 let result = expand_snapshot(directory, &mut record["snapshot"]).and_then(|_| validate_snapshot(&record["snapshot"]));
-                (saved_at, record["snapshot"]["tasks"].as_array().map_or(0, Vec::len), result.err())
+                let reason = record["reason"].as_str().unwrap_or("本机备份").to_owned();
+                (saved_at, record["snapshot"]["tasks"].as_array().map_or(0, Vec::len), reason, result.err())
             },
-            Ok(None) => (0, 0, Some("备份不存在".into())),
-            Err(error) => (0, 0, Some(error)),
+            Ok(None) => (0, 0, "本机备份".into(), Some("备份不存在".into())),
+            Err(error) => (0, 0, "本机备份".into(), Some(error)),
         };
-        summaries.push(json!({"id":id,"savedAt":saved_at,"taskCount":count,"reason":"本机备份","unavailable":error}));
+        summaries.push(json!({"id":id,"savedAt":saved_at,"taskCount":count,"reason":reason,"unavailable":error}));
     }
     summaries.sort_by_key(|item| std::cmp::Reverse(item["savedAt"].as_u64().unwrap_or(0)));
     Ok(json!(summaries))
@@ -230,22 +236,35 @@ fn commit_snapshot(root: &Path, snapshot: Value, expected_revision: u64, backup_
         let sequence = BACKUP_SEQUENCE.fetch_add(1, Ordering::Relaxed);
         let seed = format!("{}-{}-{sequence}", timestamp.as_nanos(), std::process::id());
         let identifier = format!("{:x}", Sha256::digest(seed.as_bytes()));
+        let reason = reason.unwrap_or_else(|| "首次保存".into());
         summaries.insert(
             0,
             json!({
                 "id": identifier,
                 "savedAt": saved_at,
-                "reason": reason.unwrap_or_else(|| "首次保存".into()),
+                "reason": reason,
                 "taskCount": saved_snapshot.get("taskRefs").or_else(|| saved_snapshot.get("tasks")).and_then(Value::as_array).ok_or("自动保存任务无效")?.len()
             }),
         );
         backup = Some((
             identifier,
-            json!({"snapshot": saved_snapshot, "savedAt": saved_at}),
+            json!({"snapshot": saved_snapshot, "savedAt": saved_at, "reason": reason}),
         ));
         last_backup_at = now;
     }
-    let removed = summaries.split_off(summaries.len().min(HISTORY_LIMIT));
+    let mut regular = 0;
+    let mut removed = Vec::new();
+    summaries.retain(|summary| {
+        if is_global_split_backup(summary) {
+            return true;
+        }
+        regular += 1;
+        if regular <= HISTORY_LIMIT {
+            return true;
+        }
+        removed.push(summary.clone());
+        false
+    });
     let record = json!({
         "snapshot": snapshot,
         "savedAt": now,
@@ -587,7 +606,7 @@ fn load_state(root: &Path, directory: &Path) -> Result<Value, String> {
     };
     let current = state.get("current").ok_or("自动保存索引缺少当前记录")?;
     let summaries = history(&state)?;
-    if current.is_null() || summaries.is_empty() || summaries.len() > HISTORY_LIMIT {
+    if current.is_null() || summaries.is_empty() || summaries.iter().filter(|summary| !is_global_split_backup(summary)).count() > HISTORY_LIMIT {
         return Err("自动保存索引损坏，未覆盖已有内容".into());
     }
     if current["snapshot"].get("taskRefs").is_some() {

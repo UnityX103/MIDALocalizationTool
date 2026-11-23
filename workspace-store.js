@@ -268,7 +268,11 @@ class LocalizationWorkspaceStore {
       const id=localizationUuid();
       backups.put({snapshot:savedSnapshot,savedAt,reason:backupReason||'首次保存'},this.storageKey(id));
       history.unshift({id,savedAt,reason:backupReason||'首次保存',taskCount:savedSnapshot.taskRefs.length});
-      removedBackups.push(...history.splice(10));
+      let regular=0;
+      for(let index=0;index<history.length;){
+       if(history[index].reason==='全局通用分表前'||++regular<=10)index++;
+       else removedBackups.push(...history.splice(index,1));
+      }
       workspace.put(history,this.storageKey('history'));lastBackupAt=now;
      }
      result={snapshot:compact,savedAt:now,lastBackupAt,revision:expectedRevision+1};if(!Number.isSafeInteger(result.revision))throw new Error('保存版本超限，请从备份恢复');

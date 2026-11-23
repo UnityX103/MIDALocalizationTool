@@ -61,6 +61,10 @@ globalThis.LocalizationTranslationJson = (() => {
   return Boolean(candidate)&&matches(candidate,task,entry)&&
    LocalizationWorkspaceStore.acceptsTranslation(task,entry,candidate.translation);
  }
+ function retarget(candidate,task,entry){
+  const moved={...candidate,partName:task.partName,taskVersion:task.taskVersion,taskContext:context(task,taskFields)};
+  return available(moved,task,entry)?moved:null;
+ }
  function planImport(document,projectId,fileVersion,tasks,fileName){
   validateDocument(document);
   requireValue(document.projectId===projectId&&document.lineageId===fileVersion?.lineageId,'项目或版本谱系不匹配，未导入。');
@@ -100,5 +104,5 @@ globalThis.LocalizationTranslationJson = (() => {
   const byTask=new Map(tasks.map(task=>[taskKey(task),{task,entries:new Map(task.entries.map(entry=>[entry.key,entry]))}]));
   return candidates.filter(candidate=>{const current=byTask.get(taskKey(candidate)),entry=current?.entries.get(candidate.key);return entry&&available(candidate,current.task,entry);});
  }
- return {maxBytes,key,aiDescription,createDocument,parse,planImport,available,validateCandidates,prune};
+ return {maxBytes,key,aiDescription,createDocument,parse,planImport,available,retarget,validateCandidates,prune};
 })();

@@ -263,15 +263,18 @@ globalThis.LocalizationWorkload = (() => {
   return next;
  }
  function ensureCurrentLedger(ledger){if(ledger.countingRule===rule)return ledger;const current=migrateLedger(ledger);Object.assign(ledger,current);return ledger;}
- function confirmed(ledger,task,entry,before,manifest,commit=true){
+ function confirmed(ledger,task,entry,before,manifest,commit=true,previousPartName=null){
   ensureCurrentLedger(ledger);
   // Existing confirmed material and unchanged reviews are not new translation labor.
   if(before.state==='confirmed'||before.translation===entry.translation)return false;
   let index=indexes.get(ledger);if(!index||index.size!==ledger.records.length){index=new Set(ledger.records.map(recordIdentity));indexes.set(ledger,index);}
-  const key=identity(task,entry);if(index.has(key))return false;
-  for(const item of ledger.archives||[]){const archive=archives.get(item.id);requireValue(archive,'归档尚未载入，请重新打开工作区');if(archive.identities.has(key))return false;}
+  const key=identity(task,entry),previousIdentity=previousPartName&&canonical([previousPartName,task.language,entry.key,entry.currentSource]);
+  if(index.has(key)||(previousIdentity&&index.has(previousIdentity)))return false;
+  for(const item of ledger.archives||[]){const archive=archives.get(item.id);requireValue(archive,'归档尚未载入，请重新打开工作区');if(archive.identities.has(key)||(previousIdentity&&archive.identities.has(previousIdentity)))return false;}
   requireValue(ledger.records.length<limit,'工作记录已达上限，请先归档交接');
-  let keys=index.entryKeys;if(!keys){keys=new Set(ledger.records.map(record=>canonical([record.partName,record.language,record.key])));index.entryKeys=keys;}const entryKey=canonical([task.partName,task.language,entry.key]);const previous=keys.has(entryKey)||(ledger.archives||[]).some(item=>archives.get(item.id).keys.has(entryKey));
+  let keys=index.entryKeys;if(!keys){keys=new Set(ledger.records.map(record=>canonical([record.partName,record.language,record.key])));index.entryKeys=keys;}
+  const entryKey=canonical([task.partName,task.language,entry.key]),previousKey=previousPartName&&canonical([previousPartName,task.language,entry.key]);
+  const previous=keys.has(entryKey)||(previousKey&&keys.has(previousKey))||(ledger.archives||[]).some(item=>{const archivedKeys=archives.get(item.id).keys;return archivedKeys.has(entryKey)||(previousKey&&archivedKeys.has(previousKey));});
   const source=ledger.sources.find(source=>source.partName===task.partName&&source.language===task.language&&source.taskVersion===task.taskVersion);
   requireValue(source,'缺少当前任务的来源基线');
   const record={
