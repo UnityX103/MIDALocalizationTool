@@ -85,6 +85,7 @@ class EditorServer(ThreadingHTTPServer):
         diagnostics.instrument(ImportJobs, ['start', 'access', 'finish'])
         diagnostics.instrument(sys.modules[__name__], ['validate_delivery', 'write_package'])
         self.media_store = MediaStore(self.output_directory)
+        self.video_library = self.open_video_library()
         self.space_stores = {}
         self.space_lock = threading.Lock()
         self.operation_lock = threading.RLock()
@@ -93,10 +94,20 @@ class EditorServer(ThreadingHTTPServer):
         self.origin = f'http://127.0.0.1:{self.server_port}'
 
 
+    def open_video_library(self):
+        directory = self.output_directory / '.video-library'
+        if directory.is_symlink():
+            raise MediaError('视频库不能是符号链接')
+        return MediaStore(directory, library=True)
+
+
 class EditorHandler(BaseHTTPRequestHandler):
     @property
     def media_store(self):
         query = parse_qs(urlsplit(self.path).query, keep_blank_values=True, max_num_fields=5)
+        if (self.command in ('GET', 'HEAD') and query.get('library') == ['1']
+                or self.path == '/api/media/info' and self.headers.get('X-Localization-Library') == '1'):
+            return self.server.video_library
         space = self.headers.get('X-Localization-Space', '') or query.get('space', [''])[0]
         return self.store_for_space(space)
 
@@ -257,7 +268,7 @@ class EditorHandler(BaseHTTPRequestHandler):
                     query = parse_qs(parsed.query, keep_blank_values=True, max_num_fields=5)
                     if any(len(values) != 1 for values in query.values()):
                         raise MediaError('媒体查询参数不能重复')
-                    self.reply(200, self.media_store.info({key: values[0] for key, values in query.items() if key != 'space'}))
+                    self.reply(200, self.media_store.info({key: values[0] for key, values in query.items() if key not in ('space', 'library')}))
                 else:
                     self.send_video(path.removeprefix('/api/media/'))
             except MediaError as error:
@@ -278,7 +289,7 @@ class EditorHandler(BaseHTTPRequestHandler):
                 self.reply(200, (ROOT / 'node_modules/exceljs/dist/exceljs.min.js').read_bytes(), 'text/javascript; charset=utf-8')
             except FileNotFoundError:
                 self.reply(404, {'error': 'Excel 组件未安装，请先运行 npm ci'})
-        elif path in ('/tutorial.js', '/tutorial-media.js', '/diagnostics.js', '/feedback.js', '/workspace-store.js', '/workload.js', '/translation-json.js', '/excel-export.js', '/preview-player.js', '/import-worker.js'):
+        elif path in ('/tutorial.js', '/tutorial-media.js', '/diagnostics.js', '/feedback.js', '/workspace-store.js', '/workload.js', '/translation-json.js', '/excel-export.js', '/preview-player.js', '/video-library.js', '/import-worker.js'):
             try:
                 self.reply(200, (ROOT / path[1:]).read_bytes(), 'text/javascript; charset=utf-8')
             except FileNotFoundError:
@@ -414,7 +425,8 @@ class EditorHandler(BaseHTTPRequestHandler):
         if not self.valid_host() or self.headers.get_all('Origin') != [self.server.origin]:
             self.reply(403, {'error': '不允许跨站操作'})
             return
-        if self.path not in ('/api/export', '/api/import', '/api/media/commit', '/api/media/discard', '/api/media/info', '/api/media/relocate', '/api/media/lease', '/api/media/reconcile', '/api/cache/clear'):
+        if self.path not in ('/api/export', '/api/import', '/api/media/commit', '/api/media/discard', '/api/media/info', '/api/media/relocate', '/api/media/lease', '/api/media/reconcile',
+                             '/api/media/library/list', '/api/media/library/publish', '/api/cache/clear'):
             self.reply(404, {'error': '接口不存在'})
             return
         expected_type = 'application/zip' if self.path == '/api/import' else 'application/json'
@@ -458,7 +470,7 @@ class EditorHandler(BaseHTTPRequestHandler):
             if self.path == '/api/cache/clear':
                 if not isinstance(request, dict) or set(request) != {'confirmed'} or request['confirmed'] is not True:
                     raise ValueError('清空操作尚未确认')
-                directories = [self.server.output_directory / '.media-cache', self.server.output_directory / '.spaces']
+                directories = [self.server.output_directory / name for name in ('.media-cache', '.spaces', '.video-library')]
                 if any(directory.is_symlink() for directory in directories):
                     raise ValueError('缓存目录不能是符号链接')
                 with self.server.space_lock:
@@ -467,6 +479,7 @@ class EditorHandler(BaseHTTPRequestHandler):
                             shutil.rmtree(directory)
                     self.server.space_stores.clear()
                     self.server.media_store = MediaStore(self.server.output_directory)
+                    self.server.video_library = self.server.open_video_library()
                 self.reply(200, {'ok': True})
                 return
             if self.path == '/api/media/lease':
@@ -483,6 +496,32 @@ class EditorHandler(BaseHTTPRequestHandler):
                 if not isinstance(request, dict) or set(request) != {'token', 'spaceId'} or not isinstance(request['spaceId'], str):
                     raise ValueError('导入转移参数无效')
                 self.reply(200, self.media_store.relocate(request['token'], self.store_for_space(request['spaceId'])))
+                return
+            if self.path == '/api/media/library/list':
+                if (not isinstance(request, dict) or set(request) != {'projectId'}
+                        or request['projectId'] is not None and not isinstance(request['projectId'], str)):
+                    raise ValueError('视频库项目标识无效')
+                project = request['projectId']
+                records = self.server.media_store.list_recordings(project, '')
+                records.extend(self.server.video_library.list_recordings(project, ''))
+                spaces = self.server.output_directory / '.spaces'
+                if spaces.is_dir() and not spaces.is_symlink():
+                    for space in spaces.iterdir():
+                        if (re.fullmatch(r'[a-z][a-z0-9_-]{0,31}', space.name) and not space.is_symlink()
+                                and (space / '.media-cache' / 'store.sqlite3').is_file()):
+                            records.extend(self.store_for_space(space.name).list_recordings(project, space.name))
+                self.reply(200, records)
+                return
+            if self.path == '/api/media/library/publish':
+                if not isinstance(request, dict) or set(request) != {'token', 'projectId'}:
+                    raise ValueError('视频库确认参数无效')
+                source, library = self.media_store, self.server.video_library
+                try:
+                    source.relocate(request['token'], library)
+                except MediaError as error:
+                    if error.status != 404:
+                        raise
+                self.reply(200, library.commit(request['token'], request['projectId']))
                 return
             if self.path == '/api/media/info':
                 self.reply(200, self.media_store.info(request))

@@ -17,6 +17,7 @@ pub struct StagedImport {
     pub token: String,
     pub directory: PathBuf,
     pub project_id: String,
+    pub preview_bundle: bool,
     pub parts: Vec<String>,
     pub previews: Map<String, Value>,
 }
@@ -95,6 +96,7 @@ pub fn new_stage(root: &Path) -> Result<StagedImport, String> {
         token,
         directory,
         project_id: String::new(),
+        preview_bundle: false,
         parts: Vec::new(),
         previews: Map::new(),
     })
@@ -326,6 +328,106 @@ pub fn resolve(
     Ok((video, metadata))
 }
 
+pub fn list_recordings(root: &Path, project: Option<&str>, space: &str, shared: bool) -> Result<Vec<Value>, String> {
+    let recordings = root.join("media/recordings");
+    let mut found = Vec::new();
+    let project_hash = project.map(|id| package_hash(id.as_bytes()));
+    for project_dir in media_subdirectories(&recordings)? {
+        if project_hash.as_deref().is_some_and(|hash|
+            project_dir.file_name().and_then(|name| name.to_str()) != Some(hash)) {
+            continue;
+        }
+        for part_dir in media_subdirectories(&project_dir)? {
+            for directory in media_subdirectories(&part_dir)? {
+                let Some(media_id) = directory.file_name().and_then(|name| name.to_str()).filter(|id| valid_uuid(id)) else { continue };
+                let whole = directory.join(VIDEO_INFO_FILE);
+                safe_path(&whole)?;
+                let video_only = whole.is_file();
+                let metadata_path = if video_only { whole } else { directory.join("dialogue-map.json") };
+                let Ok(metadata) = read_media_json(&metadata_path) else { continue };
+                let (Ok(project_id), Ok(part), Ok(recording), Ok(hash)) = (
+                    text(&metadata, "projectId"), text(&metadata, "partName"),
+                    text(&metadata, "recordingId"), text(&metadata, "videoSha256"),
+                ) else { continue };
+                if project.is_some_and(|id| id != project_id)
+                    || !crate::package::valid_part(part) || !crate::package::valid_hash(Some(&metadata["videoSha256"]))
+                    || !valid_uuid(recording) || recording_directory(root, project_id, part, media_id).ok().as_ref() != Some(&directory) {
+                    continue;
+                }
+                let video = directory.join("video.mp4");
+                safe_path(&video)?;
+                if !video.is_file() { continue; }
+                let chapter = metadata["chapterName"].as_str().filter(|name| !name.is_empty());
+                let chapter_mapped = chapter.is_some_and(|name| metadata["events"].as_array().is_some_and(|events|
+                    events.iter().any(|event| event["sourceUnit"] == name)));
+                found.push(json!({"projectId":project_id,"partName":part,"recordingId":recording,
+                    "mediaId":media_id,"videoSha256":hash,"durationMs":metadata["durationMs"].as_u64(),
+                    "chapterName":chapter,"chapterMapped":chapter_mapped,"recordedAtUtc":metadata["recordedAtUtc"].as_str(),
+                    "mode":if video_only { VIDEO_ONLY } else { "mapped" },"spaceId":space,"shared":shared,
+                    "displayName":metadata["displayName"].as_str()}));
+            }
+        }
+    }
+    Ok(found)
+}
+
+fn media_subdirectories(path: &Path) -> Result<Vec<PathBuf>, String> {
+    safe_path(path)?;
+    if !path.is_dir() { return Ok(Vec::new()); }
+    fs::read_dir(path).map_err(|error| error.to_string())?.filter_map(|entry| match entry {
+        Ok(entry) => match entry.file_type() {
+            Ok(kind) if kind.is_dir() => Some(Ok(entry.path())),
+            Ok(_) => None,
+            Err(error) => Some(Err(error.to_string())),
+        },
+        Err(error) => Some(Err(error.to_string())),
+    }).collect()
+}
+
+pub fn list_library(root: &Path, project: Option<&str>) -> Result<Vec<Value>, String> {
+    let mut result = Vec::new();
+    for archive in media_subdirectories(&root.join("archives"))? {
+        let Some(id) = archive.file_name().and_then(|name| name.to_str()).filter(|id| valid_uuid(id)) else { continue };
+        let mut records = list_recordings(&archive, project, "", true)?;
+        for record in &mut records {
+            record["libraryBundle"] = json!(id);
+        }
+        result.extend(records);
+    }
+    Ok(result)
+}
+
+pub fn library_archive(root: &Path, bundle: &str) -> Result<PathBuf, String> {
+    if !valid_uuid(bundle) { return Err("视频包标识无效".into()); }
+    Ok(root.join("archives").join(bundle))
+}
+
+pub fn publish_library(root: &Path, stage: &StagedImport) -> Result<(), String> {
+    if !stage.preview_bundle || stage.previews.is_empty() {
+        return Err("仅独立视频包可以发布到视频库".into());
+    }
+    let archives = root.join("archives");
+    ensure_directory(&archives)?;
+    let destination = archives.join(&stage.token);
+    safe_path(&destination)?;
+    if destination.exists() { return Err("视频包目标已存在".into()); }
+
+    let existing = list_library(root, Some(&stage.project_id))?;
+    let temporary = stage.directory.join("library-archive");
+    let promoted = promote_recordings(&temporary, stage, |part, reference| {
+        let hash = reference.get("videoSha256").unwrap_or(&reference["map"]["videoSha256"]);
+        !existing.iter().any(|record| record["partName"] == part
+            && record["recordingId"] == reference["recordingId"] && record["videoSha256"] == *hash)
+    })?;
+    if !promoted.is_empty() {
+        if let Err(error) = fs::rename(&temporary, &destination) {
+            rollback(stage, &promoted);
+            return Err(error.to_string());
+        }
+    }
+    Ok(())
+}
+
 pub fn validate_references(snapshot: &Value) -> Result<(), String> {
     let Some(previews) = snapshot.get("previews") else {
         return Ok(());
@@ -377,6 +479,7 @@ pub fn promote(
     stage: &StagedImport,
     snapshot: &mut Value,
 ) -> Result<Vec<PathBuf>, String> {
+    if stage.preview_bundle { return Err("独立视频包必须导入视频库".into()); }
     let tasks = snapshot["tasks"].as_array().ok_or("工作区任务无效")?;
     let minigame_parts: HashSet<_> = tasks.iter().filter_map(crate::package::minigame_preview_part).collect();
     for part in &stage.parts {
@@ -400,9 +503,14 @@ pub fn promote(
             references.insert(part.clone(), preview.clone());
         }
     }
+    promote_recordings(root, stage, |_, _| true)
+}
+
+fn promote_recordings(root: &Path, stage: &StagedImport, include: impl Fn(&str, &Value) -> bool) -> Result<Vec<PathBuf>, String> {
     let mut promoted = Vec::new();
     let result = (|| {
         for (part, preview) in &stage.previews {
+            if !include(part, preview) { continue; }
             let identifier = text(preview, "mediaId")?;
             let source = stage.directory.join(identifier);
             safe_path(&source)?;

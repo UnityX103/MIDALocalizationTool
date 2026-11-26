@@ -19,7 +19,7 @@ globalThis.LocalizationTranslationJson = (() => {
   const selected=tasks.map(task=>({
    partName:task.partName,language:task.language,taskVersion:task.taskVersion,context:context(task,taskFields),
    entries:task.entries.filter(entry=>includeTranslated||entry.review.state!=='confirmed').map(entry=>({
-    key:entry.key,currentSource:entry.currentSource,speakerKey:entry.speakerKey,speakerChineseName:entry.speakerChineseName,
+    key:entry.key,currentSource:entry.currentSource,speakerKey:entry.speakerKey,speakerChineseName:LocalizationWorkspaceStore.speakerDisplayName(task,entry),
     context:context(entry,entryFields),translation:entry.review.state==='confirmed'?entry.translation:null
    }))
   })).filter(task=>task.entries.length);
@@ -55,7 +55,8 @@ globalThis.LocalizationTranslationJson = (() => {
   return candidate.partName===task.partName&&candidate.language===task.language&&candidate.key===entry.key&&
    candidate.taskVersion<=task.taskVersion&&same(candidate.taskContext,context(task,taskFields))&&
    candidate.currentSource===entry.currentSource&&candidate.speakerKey===entry.speakerKey&&
-   candidate.speakerChineseName===entry.speakerChineseName&&same(candidate.context,context(entry,entryFields));
+   LocalizationWorkspaceStore.speakerDisplayName(task,candidate)===LocalizationWorkspaceStore.speakerDisplayName(task,entry)&&
+   same(candidate.context,context(entry,entryFields));
  }
  function available(candidate,task,entry){
   return Boolean(candidate)&&matches(candidate,task,entry)&&

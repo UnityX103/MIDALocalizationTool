@@ -10,7 +10,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from uuid import uuid4
 
-from package_io import (CHUNK_BYTES, MAX_ENTRY_BYTES, MAX_VIDEO_BYTES, MAX_ZIP_BYTES, VIDEO_ONLY,
+from package_io import (CHUNK_BYTES, MAX_ENTRY_BYTES, MAX_VIDEO_BYTES, MAX_ZIP_BYTES, PREVIEW_BUNDLE, VIDEO_ONLY,
                         parse_json, read_package, valid_text)
 
 
@@ -63,7 +63,8 @@ def process_lock(handle):
 
 
 class MediaStore:
-    def __init__(self, output_directory):
+    def __init__(self, output_directory, library=False):
+        self.library = library
         self.root = Path(output_directory) / '.media-cache'
         self.root.mkdir(parents=True, exist_ok=True)
         if self.root.is_symlink():
@@ -97,7 +98,8 @@ class MediaStore:
                 );
             ''')
             columns = {row['name'] for row in database.execute('PRAGMA table_info(imports)')}
-            for name, definition in [('owner', "TEXT NOT NULL DEFAULT ''"), ('protected', 'INTEGER NOT NULL DEFAULT 0')]:
+            for name, definition in [('owner', "TEXT NOT NULL DEFAULT ''"), ('protected', 'INTEGER NOT NULL DEFAULT 0'),
+                                     ('preview_bundle', 'INTEGER NOT NULL DEFAULT 0')]:
                 if name not in columns:
                     database.execute(f'ALTER TABLE imports ADD COLUMN {name} {definition}')
             if 'owner' not in columns:
@@ -184,8 +186,8 @@ class MediaStore:
                 result = read_package(archive, directory, lambda fraction, phase: progress(0.2 + 0.8 * fraction, phase))
             upload.unlink()
             project_id = result['manifest']['projectId']
-            parts = [asset['partName'] for asset in result['manifest']['assets'] if asset['type'] == 'localization-dialogues']
-            parts = list(dict.fromkeys([*parts, *result.pop('minigameParts'), *result['previews']]))
+            bundle = result['manifest']['format'] == PREVIEW_BUNDLE
+            parts = list(result['previews'])
             records = {}
             for part_name, preview in result['previews'].items():
                 media_id = preview['mediaId']
@@ -193,6 +195,8 @@ class MediaStore:
                 record = {'mediaId': media_id, 'recordingId': preview['recordingId'], 'byteLength': video.stat().st_size}
                 if preview.get('mode') == VIDEO_ONLY:
                     record.update(mode=VIDEO_ONLY, sha256=preview['videoSha256'])
+                    if 'displayName' in preview:
+                        record['displayName'] = preview['displayName']
                 else:
                     map_bytes = self.staged_path(token, media_id, '.json').read_bytes()
                     record.update(sha256=preview['map']['videoSha256'], mapSha256=hashlib.sha256(map_bytes).hexdigest(),
@@ -207,11 +211,14 @@ class MediaStore:
             progress(1, '校验完成')
             with self.locked() as database:
                 baseline = self.revisions(database, project_id, parts)
-                database.execute("UPDATE imports SET project_id=?,state='staged',parts=?,records=?,baseline=?,created=? WHERE token=?",
-                                 (project_id, json.dumps(parts), json.dumps(records), json.dumps(baseline), time.time(), token))
+                database.execute("UPDATE imports SET project_id=?,state='staged',parts=?,records=?,baseline=?,created=?,preview_bundle=? WHERE token=?",
+                                 (project_id, json.dumps(parts), json.dumps(records), json.dumps(baseline), time.time(), bundle, token))
                 database.commit()
                 registered = True
             result['mediaImportToken'] = token
+            if bundle:
+                result.pop('previews')
+                result['videoParts'] = parts
             return result
         finally:
             if not registered:
@@ -334,8 +341,8 @@ class MediaStore:
             raise MediaError('缺少项目标识')
         with self.locked() as database:
             row = self.get_import(database, token)
-            if row['project_id'] != project_id:
-                raise MediaError('媒体导入不属于该项目', 409)
+            if row['project_id'] != project_id or bool(row['preview_bundle']) != self.library:
+                raise MediaError('媒体导入项目或类型不匹配', 409)
             if row['state'] == 'discarded':
                 raise MediaError('媒体导入已取消', 409)
             if row['state'] == 'staged':
@@ -387,17 +394,43 @@ class MediaStore:
             return {'ok': True}
         with self.locked() as source_database, destination.locked() as target_database:
             row = self.get_import(source_database, token)
+            if bool(row['preview_bundle']) != destination.library:
+                raise MediaError('导入媒体与目标存储类型不匹配', 409)
+            existing_import = target_database.execute('SELECT state FROM imports WHERE token=?', (token,)).fetchone()
+            if (destination.library and row['state'] == 'discarded' and existing_import
+                    and existing_import['state'] in ('staged', 'committed')):
+                return {'ok': True}
             if row['state'] != 'staged':
                 raise MediaError('只能转移尚未提交的导入事务', 409)
+            records = json.loads(row['records'])
+            parts = json.loads(row['parts'])
+            if destination.library:
+                # Independent recordings use their original identity even across languages.
+                records = {part + ':' + record['recordingId'] + ':' + record['sha256']: dict(record, partName=part)
+                           for part, record in records.items()}
+                for key in list(records):
+                    cached = target_database.execute(
+                        'SELECT media_id FROM current_parts WHERE project_id=? AND part_name=?',
+                        (row['project_id'], key)).fetchone()
+                    if not cached:
+                        continue
+                    try:
+                        record, _ = destination.current_record(target_database, cached['media_id'])
+                        destination.recording_map(record)
+                    except (ValueError, OSError):
+                        continue
+                    del records[key]
+                parts = list(records)
             source = self.stage_directory(token)
             target = destination.stage_directory(token)
-            if target.exists() or target_database.execute('SELECT token FROM imports WHERE token=?', (token,)).fetchone():
+            if target.exists() or existing_import:
                 raise MediaError('目标空间已有同名导入事务', 409)
-            baseline = destination.revisions(target_database, row['project_id'], json.loads(row['parts']))
+            baseline = destination.revisions(target_database, row['project_id'], parts)
             source.rename(target)
             try:
-                target_database.execute('INSERT INTO imports (token,project_id,state,parts,records,baseline,created,owner,protected) VALUES (?,?,?,?,?,?,?,?,?)',
-                    (token, row['project_id'], 'staged', row['parts'], row['records'], json.dumps(baseline), row['created'], row['owner'], row['protected']))
+                target_database.execute('INSERT INTO imports (token,project_id,state,parts,records,baseline,created,owner,protected,preview_bundle) VALUES (?,?,?,?,?,?,?,?,?,?)',
+                    (token, row['project_id'], 'staged', json.dumps(parts), json.dumps(records), json.dumps(baseline),
+                     row['created'], row['owner'], row['protected'], row['preview_bundle']))
                 target_database.commit()
                 source_database.execute("UPDATE imports SET state='discarded' WHERE token=?", (token,))
                 source_database.commit()
@@ -437,7 +470,7 @@ class MediaStore:
             raise MediaError('视频不存在或已清理', 404)
         record = json.loads(row['record'])
         if identity is not None and (row['project_id'] != identity.get('projectId')
-                or row['part_name'] != identity.get('partName') or record['recordingId'] != identity.get('recordingId')):
+                or record.get('partName', row['part_name']) != identity.get('partName') or record['recordingId'] != identity.get('recordingId')):
             raise MediaError('视频不存在或已清理', 404)
         path = self.object_path(media_id)
         try:
@@ -448,12 +481,45 @@ class MediaStore:
             raise MediaError('视频不存在或已清理', 404)
         return record, path
 
+    def recording_map(self, record):
+        if record.get('mode') == VIDEO_ONLY:
+            return None
+        path = self.object_path(record['mediaId'], '.json')
+        with path.open('rb') as stored:
+            data = stored.read(MAX_ENTRY_BYTES + 1)
+        if len(data) > MAX_ENTRY_BYTES or hashlib.sha256(data).hexdigest() != record['mapSha256']:
+            raise MediaError('视频映射缺失或校验失败', 404)
+        return parse_json(data.decode('utf-8'))
+
+    def list_recordings(self, project_id, space):
+        with self.locked() as database:
+            query = 'SELECT project_id,part_name,media_id,record FROM current_parts WHERE media_id IS NOT NULL'
+            rows = (database.execute(query) if project_id is None else
+                    database.execute(query + ' AND project_id=?', (project_id,)))
+            result = []
+            for row in rows:
+                try:
+                    record, _ = self.current_record(database, row['media_id'])
+                    mapping = self.recording_map(record) or {}
+                except (ValueError, OSError):
+                    continue
+                chapter = mapping.get('chapterName')
+                result.append({'projectId': row['project_id'], 'partName': record.get('partName', row['part_name']),
+                               'mediaId': record['mediaId'], 'recordingId': record['recordingId'],
+                               'videoSha256': record['sha256'], 'mode': record.get('mode', 'mapped'),
+                               'durationMs': mapping.get('durationMs'), 'recordedAtUtc': mapping.get('recordedAtUtc'),
+                               'chapterName': chapter, 'chapterMapped': bool(chapter and any(
+                                   event.get('sourceUnit') == chapter for event in mapping.get('events', []))),
+                               'spaceId': space, 'shared': self.library, 'displayName': record.get('displayName')})
+            return result
+
     def info(self, identity):
         if not isinstance(identity, dict) or set(identity) != {'projectId', 'partName', 'recordingId', 'mediaId'}:
             raise MediaError('需要 projectId、partName、recordingId、mediaId')
         with self.locked() as database:
-            self.current_record(database, identity['mediaId'], identity)
-        return {'url': '/api/media/' + identity['mediaId']}
+            record, _ = self.current_record(database, identity['mediaId'], identity)
+            mapping = self.recording_map(record)
+        return {'url': '/api/media/' + identity['mediaId'], 'map': mapping}
 
     @contextmanager
     def open_video(self, media_id):

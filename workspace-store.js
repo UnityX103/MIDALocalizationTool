@@ -5,6 +5,14 @@ function localizationUuid(){
  return hex.slice(0,8)+'-'+hex.slice(8,12)+'-'+hex.slice(12,16)+'-'+hex.slice(16,20)+'-'+hex.slice(20);
 }
 class LocalizationWorkspaceStore {
+ static isGlobalTask(task){
+  const name=task?.partName;
+  return typeof name==='string'&&(name==='全局通用'||(name.startsWith('全局-')&&name.length>3))&&
+   task.unitKind!=='chapter'&&!task.chapterName?.trim()&&task.sourceKind!=='unity-minigame';
+ }
+ static speakerDisplayName(task,entry){
+  return this.isGlobalTask(task)&&!entry.speakerKey.trim()?'':entry.speakerChineseName;
+ }
  static allowsEmptyTranslation(task,entry){
   return task?.sourceKind==='unity-minigame'&&task.assetProtocolVersion===1&&entry?.allowEmpty===true;
  }
@@ -54,10 +62,25 @@ class LocalizationWorkspaceStore {
   const spaces=new Map([['',[]]]);for(const {key,record} of records){const space=key.startsWith('space:')?key.split(':')[1]:'';if(!spaces.has(space))spaces.set(space,[]);const token=record?.snapshot?.mediaImportPending?.token;if(token)spaces.get(space).push(token);}
   for(const [space,tokens] of spaces){const store=new LocalizationWorkspaceStore();store.spaceId=space;await store.mediaRequest('reconcile',{owner:LocalizationWorkspaceStore.mediaClient(),tokens:[...new Set(tokens)]});}
  }
- async mediaRequest(action,payload){
+ async mediaRequest(action,payload,{space=this.spaceId,shared=false,timeout=30000}={}){
   if(this.tutorial)throw new Error('教程媒体与真实媒体缓存独立');
-  const response=await fetch('/api/media/'+action,{method:'POST',headers:{'Content-Type':'application/json','X-Localization-Space':this.spaceId},body:JSON.stringify(payload),signal:AbortSignal.timeout(30000)});
-  const result=await response.json();if(!response.ok){const error=new Error(result.error||'预览视频处理失败');error.status=response.status;throw error;}if(result.url&&this.spaceId)result.url+='?space='+encodeURIComponent(this.spaceId);return result;
+  const response=await fetch('/api/media/'+action,{method:'POST',headers:{'Content-Type':'application/json','X-Localization-Space':space,...(shared?{'X-Localization-Library':'1'}:{})},body:JSON.stringify(payload),signal:AbortSignal.timeout(timeout)});
+  const result=await response.json();if(!response.ok){const error=new Error(result.error||'预览视频处理失败');error.status=response.status;throw error;}if(result.url){if(shared)result.url+='?library=1';else if(space)result.url+='?space='+encodeURIComponent(space);}return result;
+ }
+ async listVideos(projectId){
+  if(this.tutorial)return [];
+  return this.native?MidaDiagnostics.invoke('list_preview_library',{projectId}):this.mediaRequest('library/list',{projectId});
+ }
+ async publishVideos(token,projectId){
+  if(this.tutorial)throw new Error('教程媒体与真实媒体缓存独立');
+  return this.native?MidaDiagnostics.invoke('publish_preview_bundle',{token,projectId}).catch(error=>{throw new Error(String(error?.message||error));}):this.mediaRequest('library/publish',{token,projectId},{timeout:300000});
+ }
+ async resolveVideo(projectId,partName,reference){
+  const {recordingId,mediaId,libraryRecord}=reference;
+  const identity={projectId,partName,recordingId,mediaId};
+  const space=libraryRecord?.spaceId??this.spaceId,shared=Boolean(libraryRecord?.shared);
+  return this.native?MidaDiagnostics.invoke('get_preview_media',{...identity,spaceId:space,libraryBundle:libraryRecord?.libraryBundle})
+   :this.mediaRequest('info',identity,{space,shared});
  }
  async finishMediaImport(record){
   if(!this.pendingMediaImport)return record;

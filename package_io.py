@@ -19,6 +19,7 @@ MAX_INTEGER = 9007199254740991
 MEDIA_TYPES = {'localization-preview-video': ('video', 'video.mp4'),
                'localization-preview-map': ('map', 'dialogue-map.json')}
 VIDEO_ONLY = 'video-only'
+PREVIEW_BUNDLE = 'mida-localization-preview-bundle'
 ASSET_GUID = re.compile('[0-9a-f]{32}')
 RECORDING_UUID = re.compile('[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}')
 UNIT_FIELDS = ('unitKind', 'chapterName')
@@ -257,8 +258,13 @@ def validate_map(mapping, project_id, part_name, recording_id, video_hash, packa
 
 
 def validate_manifest(manifest):
-    if (not isinstance(manifest, dict) or manifest.get('format') != 'mida-localization-manifest'
-            or type(manifest.get('formatVersion')) is not int or manifest['formatVersion'] not in (2, 3)):
+    if not isinstance(manifest, dict) or type(manifest.get('formatVersion')) is not int:
+        raise ValueError('清单格式或版本无效')
+    bundle = manifest.get('format') == PREVIEW_BUNDLE
+    if bundle:
+        if manifest['formatVersion'] != 3 or any(key in manifest for key in (*WORKLOAD_FIELDS, 'parentPackageId')):
+            raise ValueError('独立视频包必须使用不含交付数据的 v3 清单')
+    elif manifest.get('format') != 'mida-localization-manifest' or manifest['formatVersion'] not in (2, 3):
         raise ValueError('需要逐片段文件的 v2 或 v3 清单')
     if manifest.get('projectId') == 'mida-editor-tutorial-v1' or manifest.get('tutorialOnly') is True:
         raise ValueError('教程包只能在独立教程空间使用，不能导入真实工作区')
@@ -267,6 +273,8 @@ def validate_manifest(manifest):
             or not valid_text(manifest.get('exportedAt')) or not isinstance(version, dict)
             or not valid_text(version.get('lineageId')) or not valid_integer(version.get('revision'), 1)):
         raise ValueError('清单项目或包版本身份无效')
+    if bundle and version['lineageId'] != manifest['projectId']:
+        raise ValueError('独立视频包项目与版本身份不一致')
     assets = manifest.get('assets')
     if not isinstance(assets, list) or not 0 < len(assets) <= MAX_PARTS * 3:
         raise ValueError('清单资产为空或超过 600 个')
@@ -277,6 +285,8 @@ def validate_manifest(manifest):
         kind, part_name = asset.get('type'), asset.get('partName')
         dialogue_path = part_asset_path(part_name)
         if kind == 'localization-dialogues':
+            if bundle:
+                raise ValueError('独立视频包不能包含对话数据')
             if 'previewMode' in asset:
                 raise ValueError('只有小游戏视频可以声明 previewMode')
             unit_metadata(asset)
@@ -291,11 +301,16 @@ def validate_manifest(manifest):
                 if kind != 'localization-preview-video' or asset['previewMode'] != VIDEO_ONLY:
                     raise ValueError('媒体资产 previewMode 无效')
                 fields.add('previewMode')
+            if 'displayName' in asset:
+                name = asset['displayName']
+                if not bundle or asset.get('previewMode') != VIDEO_ONLY or not valid_text(name) or len(name.encode('utf-16-le')) > 320:
+                    raise ValueError('独立小游戏视频的名称无效')
+                fields.add('displayName')
             if set(asset) != fields:
                 raise ValueError('媒体资产字段缺失或包含未知字段')
             expected_path = media_asset_path(part_name, kind)
             expected_id = part_name + ':' + MEDIA_TYPES[kind][0]
-            if not valid_text(asset['recordingId']) or not valid_integer(asset['byteLength'], 1):
+            if (not valid_text(asset['recordingId']) or bundle and not RECORDING_UUID.fullmatch(asset['recordingId'])) or not valid_integer(asset['byteLength'], 1):
                 raise ValueError('媒体长度或录制标识无效')
             if asset.get('previewMode') == VIDEO_ONLY and not RECORDING_UUID.fullmatch(asset['recordingId']):
                 raise ValueError('小游戏视频录制标识无效')
@@ -309,7 +324,10 @@ def validate_manifest(manifest):
                 or expected_path.casefold() in paths or not valid_hash(asset.get('sha256'))):
             raise ValueError('资产标识、路径、哈希无效或重复')
         paths.add(expected_path.casefold())
-    if not 0 < len(dialogue_assets) <= MAX_PARTS:
+    if bundle:
+        if not 0 < len(media_assets) <= MAX_PARTS:
+            raise ValueError('独立视频包需要 1 至 200 个录制')
+    elif not 0 < len(dialogue_assets) <= MAX_PARTS:
         raise ValueError('对话片段为空或超过 200 个')
     for asset in dialogue_assets.values():
         if any('localization-preview-map' not in media_assets.get(part, {}) for part in preview_part_names(asset)):
@@ -321,7 +339,8 @@ def validate_manifest(manifest):
             if len(group) != 1 or part_name.casefold() in dialogue_paths:
                 raise ValueError('小游戏视频的模块标识与片段或配对媒体冲突')
             continue
-        validate_media_owner(None, part_name, dialogue_assets)
+        if not bundle:
+            validate_media_owner(None, part_name, dialogue_assets)
         if (set(group) != set(MEDIA_TYPES)
                 or len({asset['recordingId'] for asset in group.values()}) != 1):
             raise ValueError('预览资产未成对、录制身份不一致或缺少所属片段')
@@ -421,6 +440,7 @@ def read_package(source, media_directory, progress=lambda fraction, phase: None)
         content, _, _ = read_entry(archive, files['manifest.json'], MAX_ENTRY_BYTES, progress=advance)
         manifest = parse_json(content.decode('utf-8-sig'))
         dialogue_assets, media_assets = validate_manifest(manifest)
+        bundle = manifest['format'] == PREVIEW_BUNDLE
         if set(files) != {'manifest.json', *(asset['path'] for asset in manifest['assets'])}:
             raise ValueError('ZIP 文件与清单不一致，存在缺失或未声明的资产')
         text_total = files['manifest.json'].file_size
@@ -487,8 +507,9 @@ def read_package(source, media_directory, progress=lambda fraction, phase: None)
         for part_name, group in media_assets.items():
             video = group['localization-preview-video']
             video_only = video.get('previewMode') == VIDEO_ONLY
-            if video_only and part_name not in minigame_parts:
-                raise ValueError('小游戏视频缺少对应的模块任务：' + part_name)
+            if video_only and not (part_name in minigame_parts or bundle and
+                                   part_name.startswith('MiniGame.') and ASSET_GUID.fullmatch(part_name[9:])):
+                raise ValueError('小游戏视频缺少有效模块身份：' + part_name)
             if not video_only and part_name in minigame_parts:
                 raise ValueError('配对媒体与小游戏视频模块标识冲突：' + part_name)
             media_id = uuid4().hex
@@ -498,6 +519,8 @@ def read_package(source, media_directory, progress=lambda fraction, phase: None)
             reference = {'recordingId': video['recordingId'], 'mediaId': media_id}
             if video_only:
                 previews[part_name] = dict(reference, mode=VIDEO_ONLY, videoSha256=digest)
+                if 'displayName' in video:
+                    previews[part_name]['displayName'] = video['displayName']
                 continue
             map_asset = group['localization-preview-map']
             content, digest, _ = read_entry(archive, files[map_asset['path']], MAX_ENTRY_BYTES, progress=advance)
@@ -509,11 +532,12 @@ def read_package(source, media_directory, progress=lambda fraction, phase: None)
             packages = (task_package_names(tasks_by_part[part_name])
                         if part_name in tasks_by_part and not has_chapter else None)
             validate_map(mapping, manifest['projectId'], part_name, video['recordingId'], video['sha256'], packages)
-            validate_media_owner(mapping, part_name, dialogue_assets)
+            if not bundle:
+                validate_media_owner(mapping, part_name, dialogue_assets)
             (media_directory / (media_id + '.json')).write_bytes(content)
             previews[part_name] = dict(reference, map=mapping)
         progress(1, '校验完成')
-        return {'manifest': manifest, 'assets': texts, 'previews': previews, 'minigameParts': sorted(minigame_parts)}
+        return {'manifest': manifest, 'assets': texts, 'previews': previews}
 
 
 def write_package(output, document):

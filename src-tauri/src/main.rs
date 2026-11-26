@@ -325,11 +325,11 @@ async fn clear_all_cache(app: tauri::AppHandle, confirmed: bool, operation_id: O
     let _guard = state.workspace_lock.lock().map_err(|error| error.to_string())?;
     let mut pending = state.media_import.lock().map_err(|error| error.to_string())?;
     let root = space_root(&app, None)?;
-    for name in ["workspace", "spaces", "media"] { media::safe_path(&root.join(name))?; }
+    for name in ["workspace", "spaces", "media", "video-library"] { media::safe_path(&root.join(name))?; }
     state.cache_epoch.fetch_add(1, Ordering::SeqCst);
     *pending = None;
     state.media_urls.lock().map_err(|error| error.to_string())?.clear();
-    for name in ["workspace", "spaces", "media"] { media::remove_tree(&root.join(name))?; }
+    for name in ["workspace", "spaces", "media", "video-library"] { media::remove_tree(&root.join(name))?; }
     media::initialize(&root)?;
     Ok(())
 
@@ -373,11 +373,57 @@ async fn discard_media_import(app: tauri::AppHandle, token: String, operation_id
 }
 
 #[tauri::command]
-async fn get_preview_media(app: tauri::AppHandle, project_id: String, part_name: String, recording_id: String, media_id: String, space_id: Option<String>, operation_id: Option<String>) -> Result<Value, String> {
+async fn list_preview_library(app: tauri::AppHandle, project_id: Option<String>) -> Result<Vec<Value>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<NativeState>();
+        let _guard = state.workspace_lock.lock().map_err(|error| error.to_string())?;
+        let root = space_root(&app, None)?;
+        let project = project_id.as_deref();
+        let mut records = media::list_recordings(&root, project, "", false)?;
+        records.extend(media::list_library(&root.join("video-library"), project)?);
+        let spaces = root.join("spaces");
+        media::safe_path(&spaces)?;
+        if spaces.is_dir() {
+            for entry in std::fs::read_dir(spaces).map_err(|error| error.to_string())? {
+                let entry = entry.map_err(|error| error.to_string())?;
+                let name = entry.file_name().to_string_lossy().into_owned();
+                if valid_space(&name) && entry.file_type().map_err(|error| error.to_string())?.is_dir() {
+                    records.extend(media::list_recordings(&entry.path(), project, &name, false)?);
+                }
+            }
+        }
+        Ok(records)
+    }).await.map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+async fn publish_preview_bundle(app: tauri::AppHandle, token: String, project_id: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<NativeState>();
+        let _guard = state.workspace_lock.lock().map_err(|error| error.to_string())?;
+        let mut pending = state.media_import.lock().map_err(|error| error.to_string())?;
+        let stage = pending.as_ref().filter(|stage| stage.token == token && stage.project_id == project_id)
+            .ok_or("视频导入不存在或项目身份不一致")?;
+        media::publish_library(&space_root(&app, None)?.join("video-library"), stage)?;
+        if let Err(error) = media::discard(stage) {
+            diagnostics::event("media.library_cleanup_deferred", "WARN", None, None);
+            eprintln!("{error}");
+        }
+        *pending = None;
+        Ok(())
+    }).await.map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+async fn get_preview_media(app: tauri::AppHandle, project_id: String, part_name: String, recording_id: String, media_id: String, space_id: Option<String>, library_bundle: Option<String>, operation_id: Option<String>) -> Result<Value, String> {
     crate::diagnostics::logged("get_preview_media", operation_id, async {
     let state = app.state::<NativeState>();
     let _guard = state.workspace_lock.lock().map_err(|error| error.to_string())?;
-    let root = space_root(&app, space_id.as_deref())?;
+    let root = if let Some(bundle) = library_bundle {
+        media::library_archive(&space_root(&app, None)?.join("video-library"), &bundle)?
+    } else {
+        space_root(&app, space_id.as_deref())?
+    };
     let (path, map) = media::resolve(&root, &project_id, &part_name, &recording_id, &media_id)?;
     let mut grants = state.media_urls.lock().map_err(|error| error.to_string())?;
     let identifier = grants.iter().find(|(_, (_, stored))| stored == &path).map(|(identifier, _)| identifier.clone())
@@ -433,7 +479,7 @@ fn main() {
                 None => tauri::http::Response::builder().status(404).body(Vec::new()).unwrap_or_default(),
             }
         })
-        .invoke_handler(tauri::generate_handler![diagnostics::diagnostics_info, diagnostics::diagnostics_write, diagnostics::diagnostics_snapshot, diagnostics::diagnostics_open, feedback::feedback_request, feedback::feedback_open, begin_package_import, cancel_package_import, choose_package, import_dropped_package, export_package, excel_export::export_excel, translation_json::choose_translation_json, translation_json::choose_translation_directory, translation_json::export_translation_json, translation_json::copy_translation_json, confirm_action, finish_exit, workspace_read, workspace_archive_ledger, workspace_recovery, workspace_recover, workspace_save, workspace_save_entry, workspace_save_task, workspace_spaces, workspace_cache_epoch, clear_all_cache, relocate_media_import, discard_media_import, get_preview_media, updater::repository_history, updater::check_app_update, updater::install_app_update])
+        .invoke_handler(tauri::generate_handler![diagnostics::diagnostics_info, diagnostics::diagnostics_write, diagnostics::diagnostics_snapshot, diagnostics::diagnostics_open, feedback::feedback_request, feedback::feedback_open, begin_package_import, cancel_package_import, choose_package, import_dropped_package, export_package, excel_export::export_excel, translation_json::choose_translation_json, translation_json::choose_translation_directory, translation_json::export_translation_json, translation_json::copy_translation_json, confirm_action, finish_exit, workspace_read, workspace_archive_ledger, workspace_recovery, workspace_recover, workspace_save, workspace_save_entry, workspace_save_task, workspace_spaces, workspace_cache_epoch, clear_all_cache, relocate_media_import, discard_media_import, list_preview_library, publish_preview_bundle, get_preview_media, updater::repository_history, updater::check_app_update, updater::install_app_update])
         .on_window_event(|window, event| match event {
             tauri::WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) => {
                 if let Ok(mut dropped) = window.state::<NativeState>().dropped_paths.lock() {

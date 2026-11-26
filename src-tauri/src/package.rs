@@ -190,17 +190,27 @@ pub fn read_package(path: &Path, stage: &mut crate::media::StagedImport, progres
             .unwrap_or(&manifest_bytes),
     )
     .map_err(|error| format!("清单不是有效的 UTF-8 JSON：{error}"))?;
-    if manifest.get("format").and_then(Value::as_str) != Some("mida-localization-manifest")
-        || !matches!(manifest.get("formatVersion").and_then(Value::as_u64), Some(2 | 3))
-    {
+    let bundle = manifest["format"] == "mida-localization-preview-bundle";
+    let valid_manifest = if bundle {
+        manifest["formatVersion"].as_u64() == Some(3)
+            && ["workload", "delivery", "workReceipts", "parentPackageId"].iter().all(|key| manifest.get(*key).is_none())
+    } else {
+        manifest["format"] == "mida-localization-manifest"
+            && matches!(manifest["formatVersion"].as_u64(), Some(2 | 3))
+    };
+    if !valid_manifest {
         return Err("需要纯数据 v2 或含媒体 v3 清单，请重新导出 ZIP".into());
     }
     validate_metadata(&manifest)?;
+    if bundle && manifest["fileVersion"]["lineageId"] != manifest["projectId"] {
+        return Err("独立视频包项目与版本身份不一致".into());
+    }
     if manifest["projectId"] == "mida-editor-tutorial-v1" || manifest["tutorialOnly"] == true {
         return Err("教程包只能在独立教程空间使用，不能导入真实工作区".into());
     }
     let assets = nonempty_array(&manifest, "assets", MAX_PARTS * 3)?;
     let version = manifest["formatVersion"].as_u64().ok_or("清单版本无效")?;
+    stage.preview_bundle = bundle;
     stage.project_id = nonempty_text(&manifest, "projectId")?.to_owned();
     let mut texts = Map::new();
     let mut paths = HashSet::new();
@@ -217,6 +227,7 @@ pub fn read_package(path: &Path, stage: &mut crate::media::StagedImport, progres
         if asset.get("previewMode").is_some() {
             return Err("只有小游戏视频可以声明 previewMode".into());
         }
+        if bundle { return Err("独立视频包不能包含对话数据".into()); }
         let part_name = nonempty_text(asset, "partName")?;
         let metadata = unit_metadata(asset)?;
         preview_parts(asset)?;
@@ -286,7 +297,7 @@ pub fn read_package(path: &Path, stage: &mut crate::media::StagedImport, progres
         }
         texts.insert(asset_path, Value::String(text));
     }
-    if stage.parts.is_empty() { return Err("ZIP 缺少对话片段".into()); }
+    if !bundle && stage.parts.is_empty() { return Err("ZIP 缺少对话片段".into()); }
     crate::workload::validate_summary(&manifest, &workload_progress)?;
     let dialogue_parts: HashSet<_> = stage.parts.iter().map(|part| casefold(part)).collect();
     let mut media_assets: HashMap<&str, (Option<&Value>, Option<&Value>)> = HashMap::new();
@@ -296,8 +307,14 @@ pub fn read_package(path: &Path, stage: &mut crate::media::StagedImport, progres
         let video = asset["type"] == "localization-preview-video";
         if let Some(mode) = asset.get("previewMode") {
             if !video || mode != VIDEO_ONLY || !asset.as_object().is_some_and(|fields|
-                fields.keys().all(|field| VIDEO_ONLY_FIELDS.contains(&field.as_str()))) {
+                fields.keys().all(|field| VIDEO_ONLY_FIELDS.contains(&field.as_str()) || bundle && field == "displayName")) {
                 return Err("小游戏视频的资产字段或 previewMode 无效".into());
+            }
+        }
+        if let Some(name) = asset.get("displayName") {
+            if !bundle || asset["previewMode"] != VIDEO_ONLY || !name.as_str().is_some_and(|label|
+                !label.trim().is_empty() && label.encode_utf16().count() <= 160 && !label.chars().any(char::is_control)) {
+                return Err("独立小游戏视频的名称无效".into());
             }
         }
         let suffix = if video { "video.mp4" } else { "dialogue-map.json" };
@@ -316,6 +333,9 @@ pub fn read_package(path: &Path, stage: &mut crate::media::StagedImport, progres
             return Err("previewPartNames 只能声明本 ZIP 实际携带的配对媒体".into());
         }
     }
+    if bundle && !(1..=MAX_PARTS).contains(&media_assets.len()) {
+        return Err("独立视频包需要 1 至 200 个录制".into());
+    }
     let media_count = media_assets.len().max(1);
     for (media_index, (part, (video_asset, map_asset))) in media_assets.into_iter().enumerate() {
         progress(0.85 + 0.15 * media_index as f64 / media_count as f64, "校验预览媒体")?;
@@ -327,11 +347,14 @@ pub fn read_package(path: &Path, stage: &mut crate::media::StagedImport, progres
             return Err("媒体资产 SHA256 或 byteLength 不一致".into());
         }
         let (name, metadata, reference) = if video_asset["previewMode"] == VIDEO_ONLY {
-            if !minigame_parts.contains(part) { return Err(format!("小游戏视频缺少对应的模块任务：{part}")); }
+            if !(minigame_parts.contains(part) || (bundle && valid_minigame_module(part))) {
+                return Err(format!("小游戏视频缺少有效模块身份：{part}"));
+            }
             if map_asset.is_some() || dialogue_parts.contains(&casefold(part)) {
                 return Err("小游戏视频的模块标识与片段或配对媒体冲突".into());
             }
-            let info = json!({"projectId":stage.project_id,"partName":part,"recordingId":recording,"byteLength":length,"videoSha256":hash});
+            let mut info = json!({"projectId":stage.project_id,"partName":part,"recordingId":recording,"byteLength":length,"videoSha256":hash});
+            if let Some(name) = video_asset.get("displayName") { info["displayName"] = name.clone(); }
             let bytes = serde_json::to_vec(&info).map_err(|error| error.to_string())?;
             (crate::media::VIDEO_INFO_FILE, bytes, json!({"recordingId":recording,"mediaId":identifier,"mode":VIDEO_ONLY,"videoSha256":hash}))
         } else {
@@ -344,21 +367,31 @@ pub fn read_package(path: &Path, stage: &mut crate::media::StagedImport, progres
             }
             let map: Value = serde_json::from_slice(&map_bytes).map_err(|error| format!("媒体地图不是 UTF-8 JSON：{error}"))?;
             crate::media::validate_map(&map, &stage.project_id, part, recording, &hash)?;
-            validate_media_owner(&map, part, assets)?;
-            ("dialogue-map.json", map_bytes, json!({"recordingId":recording,"mediaId":identifier,"map":map}))
+            let reference = if bundle {
+                json!({"recordingId":recording,"mediaId":identifier,"videoSha256":hash})
+            } else {
+                validate_media_owner(&map, part, assets)?;
+                json!({"recordingId":recording,"mediaId":identifier,"map":map})
+            };
+            ("dialogue-map.json", map_bytes, reference)
         };
         let metadata_path = path.parent().ok_or("媒体目录无效")?.join(name);
         let mut output = File::create(metadata_path).map_err(|error| error.to_string())?;
         output.write_all(&metadata).map_err(|error| error.to_string())?;
         output.sync_all().map_err(|error| error.to_string())?;
         stage.previews.insert(part.into(), reference);
-        if !stage.parts.iter().any(|name| name == part) { stage.parts.push(part.into()); }
     }
-    for part in minigame_parts {
-        if !stage.parts.contains(&part) { stage.parts.push(part); }
-    }
+    stage.parts = stage.previews.keys().cloned().collect();
     if !files.is_empty() || !videos.is_empty() { return Err("ZIP 文件与清单不一致，存在未声明的资产".into()); }
+    if bundle {
+        return Ok(json!({"manifest": manifest, "assets": texts, "mediaImportToken":stage.token,"videoParts":stage.parts}));
+    }
     Ok(json!({"manifest": manifest, "assets": texts, "mediaImportToken":stage.token,"previews":stage.previews}))
+}
+
+fn valid_minigame_module(part: &str) -> bool {
+    part.strip_prefix("MiniGame.").is_some_and(|guid|
+        guid.len() == 32 && guid.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte)))
 }
 
 pub fn build_package(document: &Value, output: &mut File) -> Result<(), String> {
