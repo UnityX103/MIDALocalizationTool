@@ -1319,7 +1319,15 @@ function ownsPreview(unit,partName,preview){
  if(preview?.mode==='video-only')return minigamePreviewKey(unit)===partName;
  return unit.unitKind==='chapter'?Boolean(unit.partName?.trim())&&preview?.map?.chapterName===unit.partName&&preview.map.events?.some(event=>event.sourceUnit===unit.partName):unit.partName===partName;
 }
-function validateManifest(value,checkCurrent=true,incoming=[]){
+function canMergeOlderSourcePackage(manifest,incoming,isSourcePackage){
+ if(!isSourcePackage||manifest.workload||!currentManifest||manifest.fileVersion.revision>=currentManifest.fileVersion.revision||
+  !incoming.length||incoming.some(task=>task.taskVersion!==manifest.fileVersion.revision))return false;
+ const minigame=task=>Boolean(minigamePreviewKey(task));
+ const global=task=>isSplitGlobal(task)||isLegacyGlobal(task)||(task.partName==='全局-Address'&&isGlobalDialogue(task));
+ const matchesScope=[minigame,global].find(scope=>incoming.every(scope));
+ return Boolean(matchesScope&&!tasks.some(task=>matchesScope(task)&&task.taskVersion>manifest.fileVersion.revision));
+}
+function validateManifest(value,checkCurrent=true,incoming=[],isSourcePackage=false){
  requireValue(value&&value.format==='mida-localization-manifest','压缩包缺少有效的版本清单，请选择 Unity 导出的 ZIP。');
  requireValue([2,3].includes(value.formatVersion)&&validVersion(value.fileVersion),'需要逐片段文件的 v2 / v3 清单，请重新导出 ZIP。');
  requireValue(value.projectId!==MidaTutorial.projectId&&value.tutorialOnly!==true,'教程包只能在独立教程空间中使用，不能导入真实工作区。');
@@ -1330,7 +1338,7 @@ function validateManifest(value,checkCurrent=true,incoming=[]){
  // An editor delivery ZIP has its own revision; the old task still carries its Unity source version.
  const legacy=currentManifest?.workload&&legacyGlobalFor(value,incoming);
  const afterLegacySource=legacy&&value.fileVersion.revision>legacy.taskVersion;
- requireValue(!currentManifest||afterLegacySource||value.fileVersion.revision>=currentManifest.fileVersion.revision,'清单版本落后，未覆盖当前任务。');
+ requireValue(!currentManifest||afterLegacySource||value.fileVersion.revision>=currentManifest.fileVersion.revision||canMergeOlderSourcePackage(value,incoming,isSourcePackage),'清单版本落后，未覆盖当前任务。');
  requireValue(!currentManifest||afterLegacySource||value.fileVersion.revision!==currentManifest.fileVersion.revision||value.packageId===currentManifest.packageId,'相同清单版本对应不同包，未覆盖当前任务。');
  }
  requireValue(Array.isArray(value.assets)&&value.assets.length>0&&value.assets.length<=600,'清单资产列表为空或超出上限。');
@@ -1434,7 +1442,7 @@ function showVersionImport(initialFile){
  if(workspaceStore.tutorial){setNotice('真实 ZIP 不会导入教程空间。请退出教程后导入真实 ZIP。');return;}
  if(jsonBusy||historyView||historyBusy||importInProgress||exporting||switchingSpace||clearingCache||appUpdateInstalling||updateDialogActive||!storageReady){setNotice('请先返回当前最新版本，并等待当前操作完成后导入。');return;}
  let importStore=workspaceStore,targetSpace=null;
- const content=openDialog(tasks.length?'导入新版本':'导入 ZIP');let manifest=null,loaded=null,loadToken=0,mediaImportToken=null,incomingPreviews=Object.create(null),wireFingerprint=null;
+ const content=openDialog(tasks.length?'导入新版本':'导入 ZIP');let manifest=null,loaded=null,loadToken=0,mediaImportToken=null,incomingPreviews=Object.create(null),wireFingerprint=null,sourcePackage=false;
  let cancelled=false,committing=false,busy=true,requestId=null,unlisten=null,pollTimer=null,parser=null,rejectParse=null,disposed=false,unlocked=false,cancelCompletion=null;
  const savedInert=new Map([...root.children].filter(child=>child.id!=='loc-overlay').map(child=>[child,child.inert]));
  const unlock=()=>{if(unlocked)return;unlocked=true;for(const [child,inert] of savedInert)child.inert=inert;root.removeAttribute('aria-busy');find('#loc-close').disabled=false;importInProgress=false;cancelActiveImport=null;};
@@ -1523,10 +1531,12 @@ function showVersionImport(initialFile){
    manifest=validateManifest(result.manifest,false);
    const allTasks=[],wireHashes=[],wireProgress={progressChars:0,totalChars:0,progressCharacterCounts:{lao:0,khmer:0,myanmar:0},totalCharacterCounts:{lao:0,khmer:0,myanmar:0}},taskKeys=new Set();let wireHeader=null;
    const dialogueAssets=manifest.assets.filter(item=>item.type==='localization-dialogues');
+   sourcePackage=true;
    for(const [assetIndex,asset] of dialogueAssets.entries()){
     report(60+15*assetIndex/dialogueAssets.length,'整理片段 '+(assetIndex+1)+' / '+dialogueAssets.length);await checkpoint();
     const text=result.assets[asset.path];requireValue(typeof text==='string','缺少清单资产：'+asset.path);
     const data=await parsePart(text,nativeApp?null:asset.sha256);
+    sourcePackage=sourcePackage&&!Object.hasOwn(data,'parentPackageId');
     if(manifest.workload&&Array.isArray(data.tasks)){
      wireHeader={parentPackageId:data.parentPackageId,deliveryState:data.deliveryState};
      wireHashes.push(...await LocalizationWorkload.hashTasks(data.tasks));
@@ -1543,7 +1553,7 @@ function showVersionImport(initialFile){
    LocalizationWorkload.validatePackage(manifest,allTasks,manifest.workload?wireProgress:null);
    const destination=await importSpaceFor(languages[0]);await checkpoint();
    if(destination!==workspaceStore.spaceId)targetSpace=destination;
-   else{validateSpaceTasks(allTasks);validateManifest(manifest,true,allTasks);}
+   else{validateSpaceTasks(allTasks);validateManifest(manifest,true,allTasks,sourcePackage);}
    wireFingerprint=manifest.workload?await LocalizationWorkload.fingerprint({...manifest,...wireHeader},wireHashes):null;
    headline.textContent=fileName+' · 版本 '+manifest.fileVersion.revision+' · '+manifest.assets.filter(item=>item.type==='localization-dialogues').length+' 个片段 · '+Object.keys(incomingPreviews).length+' 份预览视频';
    loaded=allTasks;
@@ -1572,12 +1582,12 @@ function showVersionImport(initialFile){
     const targetStore=new LocalizationWorkspaceStore();targetStore.spaceId=targetSpace;
     const targetRecord=await targetStore.load();if(targetRecord)validateWorkspace(targetRecord.snapshot);
     workspaceStore=targetStore;restoreWorkspace(targetRecord?.snapshot||null);
-    validateSpaceTasks(loaded);validateManifest(manifest,true,loaded);
+    validateSpaceTasks(loaded);validateManifest(manifest,true,loaded,sourcePackage);
     if(targetRecord){const backup=await targetStore.save(captureWorkspace(),'跨语言导入前');if(backup.mediaWarning)throw new Error(backup.mediaWarning);}
     if(nativeApp)await invokeNative('relocate_media_import',{token:mediaImportToken,spaceId:targetSpace});
     else await importStore.mediaRequest('relocate',{token:mediaImportToken,spaceId:targetSpace});
     importStore=targetStore;
-   }else{validateSpaceTasks(loaded);validateManifest(manifest,true,loaded);}
+   }else{validateSpaceTasks(loaded);validateManifest(manifest,true,loaded,sourcePackage);}
    const plans=await createPlans(86,91),split=await planGlobalSplit(legacyGlobalFor(manifest,loaded),loaded,plans,checkpoint);await checkpoint();
    const mergedCapacity=currentProjectId?tasks.filter(task=>task!==split?.legacy&&!loaded.some(incoming=>incoming.partName===task.partName&&incoming.language===task.language)).concat(loaded):loaded;LocalizationWorkspaceStore.validateCapacity({tasks:mergedCapacity});
    const nextLedger=await LocalizationWorkload.mergeIncoming(workLedger,manifest,loaded,wireFingerprint);
@@ -1602,7 +1612,9 @@ function showVersionImport(initialFile){
     selected.clear();for(const index of remaining)selected.add(index>removed?index-1:index);
     state.globalSplitTargets=Object.fromEntries(split.targets);
    }
-   tasks.splice(0,tasks.length,...nextTasks);workLedger=nextLedger;currentProjectId=manifest.projectId;currentManifest=structuredClone(manifest);currentPackageId=manifest.packageId;fileVersion={...manifest.fileVersion};
+   const keepCurrentManifest=canMergeOlderSourcePackage(manifest,loaded,sourcePackage);
+   tasks.splice(0,tasks.length,...nextTasks);workLedger=nextLedger;currentProjectId=manifest.projectId;
+   if(!keepCurrentManifest){currentManifest=structuredClone(manifest);currentPackageId=manifest.packageId;fileVersion={...manifest.fileVersion};}
    pruneImportedTranslations();
    const replacedPreviews=new Set(Object.keys(incomingPreviews));
    for(const task of loaded){
