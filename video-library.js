@@ -4,6 +4,42 @@ class LocalizationVideoLibrary {
  static identity(record){
   return JSON.stringify([record.projectId,record.partName,record.mode==='video-only'?null:record.recordingId,record.videoSha256]);
  }
+ static link(identity){
+  return 'mida-video:'+encodeURIComponent(identity);
+ }
+ static readLink(link,projectId){
+  if(typeof link!=='string'||link.length>4096||!link.startsWith('mida-video:'))throw new Error('请粘贴视频库复制的视频链接。');
+  let fields;
+  try{fields=JSON.parse(decodeURIComponent(link.slice('mida-video:'.length)));}
+  catch{throw new Error('视频链接格式无效。');}
+  if(!Array.isArray(fields)||fields.length!==4||typeof fields[0]!=='string'||!fields[0]||
+   projectId&&fields[0]!==projectId||typeof fields[1]!=='string'||!fields[1].trim()||
+   fields[1].length>=221||/[\\/:*?"<>|%\p{Cc}]|[. ]$/u.test(fields[1])||
+   (fields[2]===null?!/^MiniGame\.[0-9a-f]{32}$/.test(fields[1]):
+    typeof fields[2]!=='string'||!(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/).test(fields[2]))||
+   typeof fields[3]!=='string'||!(/^[0-9a-f]{64}$/).test(fields[3]))throw new Error('视频链接无效或不属于当前项目。');
+  return JSON.stringify(fields);
+ }
+ static readReferences(task,projectId){
+  if(!Object.hasOwn(task,'videoReferences'))return [];
+  const refs=task.videoReferences,known=new Set();
+  if(!LocalizationWorkspaceStore.isGlobalTask(task)||!Array.isArray(refs)||refs.length>100)
+   throw new Error('只有全局表可以携带视频关联，且每张表最多 100 个。');
+  return refs.map(ref=>{
+   if(!ref||typeof ref!=='object'||Object.keys(ref).some(key=>!['link','startMs','endMs'].includes(key)))
+    throw new Error('全局视频关联格式无效。');
+   const {startMs,endMs}=ref,video=this.readLink(ref.link,projectId);
+   if((Object.hasOwn(ref,'startMs')||Object.hasOwn(ref,'endMs'))&&!this.validTimes(startMs,endMs))
+    throw new Error('全局视频关联的起止时间无效。');
+   const key=JSON.stringify([video,startMs,endMs]);
+   if(known.has(key))throw new Error('全局表有重复的视频关联。');
+   known.add(key);
+   return {video,startMs,endMs};
+  });
+ }
+ static validTimes(startMs,endMs){
+  return Number.isSafeInteger(startMs)&&startMs>=0&&Number.isSafeInteger(endMs)&&endMs>startMs;
+ }
  static formatTime(ms){
   const seconds=Math.floor(ms/1000);
   const fraction=ms%1000;
@@ -82,6 +118,10 @@ class LocalizationVideoLibrary {
    button.type='button';button.textContent=this.label(record);button.title=record.partName+' · '+record.recordingId;
    button.dataset.videoIdentity=LocalizationVideoLibrary.identity(record);
    button.addEventListener('click',()=>this.options.play(record));
+   button.addEventListener('contextmenu',event=>{
+    event.preventDefault();
+    this.options.showMenu(event,record,button);
+   });
    fragment.append(button);
   }
   this.list.replaceChildren(fragment);
@@ -111,17 +151,22 @@ class LocalizationVideoLibrary {
   if(!data||typeof data!=='object'||Array.isArray(data))throw new Error('本机视频标注格式无效');
   return data;
  }
- range(projectId,partName){
+ ranges(projectId,partName){
   try{
-   const range=LocalizationVideoLibrary.readRanges()[JSON.stringify([projectId,partName])];
-   return range&&typeof range.video==='string'&&Number.isSafeInteger(range.startMs)&&range.startMs>=0
-    &&Number.isSafeInteger(range.endMs)&&range.endMs>range.startMs?range:null;
-  }catch(error){MidaDiagnostics.report(error);return null;}
+   const saved=LocalizationVideoLibrary.readRanges()[JSON.stringify([projectId,partName])];
+   const ranges=Array.isArray(saved)?saved:saved?[saved]:[];
+   return ranges.slice(0,100).flatMap(range=>{
+    if(!range||typeof range.video!=='string'||
+     !(range.startMs===undefined&&range.endMs===undefined||LocalizationVideoLibrary.validTimes(range.startMs,range.endMs)))return [];
+    try{return [{...range,video:LocalizationVideoLibrary.readLink(LocalizationVideoLibrary.link(range.video),projectId)}];}
+    catch{return [];}
+   });
+  }catch(error){MidaDiagnostics.report(error);return [];}
  }
  findVideo(identity){return this.records.find(record=>LocalizationVideoLibrary.identity(record)===identity);}
- saveRange(projectId,partName,range){
+ saveRanges(projectId,partName,ranges){
   const key=JSON.stringify([projectId,partName]),data=LocalizationVideoLibrary.readRanges();
-  if(range)data[key]=range;else delete data[key];
+  if(ranges.length)data[key]=ranges;else delete data[key];
   localStorage.setItem(LocalizationVideoLibrary.storageKey,JSON.stringify(data));
   this.options.onChange();
  }

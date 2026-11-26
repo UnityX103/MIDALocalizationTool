@@ -96,6 +96,8 @@ Unity 回收仍以原资产规则、导出快照、完整 key 集合、模板参
 
 ## 预览媒体
 
+全局工作包的任务可带 `videoReferences` 数组。每项的 `link` 由 `mida-video:` 加 URL 编码的 JSON 数组组成，数组依次为项目、录像片段、录制身份（小游戏整段视频为 null）、视频 SHA-256。可同时提供毫秒数 `startMs` 和 `endMs`。同一张表可以标注多个录像或时间段。链接只引用本机视频库中同一录像，未找到时显示「视频缺失，需要重新导入」。回传译文包省略 `videoReferences`。
+
 v3 任务 ZIP 允许部分单元含媒体、其他单元仅有文本。片段视频和映射成对、录制身份一致且归属有效。归属来自片段自己的对话 JSON 或所属章节的显式声明。浏览器与桌面导入遵循相同的章节规则。
 
 小游戏整段视频的 `localization-preview-video` 资产声明 `previewMode: "video-only"`。模块键为 `MiniGame.<moduleGuid>`，ID 为 `<模块键>:video`，路径为 `previews/<模块键>/video.mp4`，沿用 `recordingId`、`byteLength` 与 SHA-256。视频随翻译任务交接时至少有一个对应模块的 `unity-minigame` 协议 1 任务，任务名须匹配 `MiniGame.<moduleGuid>.<tableGuid>`。模块和子表 GUID 均为 32 位小写十六进制。同一模块的子表共用视频。小游戏任务可打开整段视频和使用播放器控件，视频没有对话节点或跳转映射。

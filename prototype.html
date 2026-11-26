@@ -66,6 +66,7 @@ body{padding:12px}
 #mida-loc-app .video-library-list{display:grid;gap:4px;align-content:start;overflow:auto}
 #mida-loc-app .video-library-list button{text-align:left;white-space:normal;overflow-wrap:anywhere}
 #mida-loc-app .video-library-list button[aria-pressed="true"]{border-color:var(--loc-blue)}
+#mida-loc-app .video-context-menu{position:fixed;z-index:10;padding:4px;background:var(--loc-pane);border:1px solid var(--loc-line);border-radius:6px;box-shadow:0 4px 12px #0008}
 #mida-loc-app .video-range-time{display:flex;align-items:center;gap:8px;margin-top:8px}
 #mida-loc-app .video-range-time input{min-width:0;flex:1}
 #mida-loc-app .preview-body{padding-top:10px;flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden}
@@ -405,68 +406,158 @@ const videoLibrary=new LocalizationVideoLibrary(find('#loc-video-library-pane'),
  context:()=>({projectId:currentProjectId,store:workspaceStore}),
  play:record=>previewPlayer.playRecording(record),
  playing:()=>previewPlayer.libraryPlayback?.record?LocalizationVideoLibrary.identity(previewPlayer.libraryPlayback.record):null,
+ showMenu:showVideoContextMenu,
  label:record=>tasks.find(task=>minigamePreviewKey(task)===record.partName)?.moduleId||record.displayName||record.partName,
  onChange:()=>{renderGlobalVideoControls();previewPlayer.refresh();renderPreviewLayout();}
 });
-const canAnnotateVideo=task=>task&&(isSplitGlobal(task)||isLegacyGlobal(task))&&!workspaceStore.tutorial;
+const canAnnotateVideo=task=>LocalizationWorkspaceStore.isGlobalTask(task)&&!workspaceStore.tutorial;
+let activeVideoMenu=null;
+function closeVideoContextMenu(restoreFocus=false){
+ if(!activeVideoMenu)return;
+ const {menu,anchor}=activeVideoMenu;
+ activeVideoMenu=null;
+ menu.remove();
+ if(restoreFocus)anchor.focus();
+}
+document.addEventListener('pointerdown',event=>{if(activeVideoMenu&&!activeVideoMenu.menu.contains(event.target))closeVideoContextMenu();});
+document.addEventListener('keydown',event=>{
+ if(event.key==='Escape'&&activeVideoMenu){event.stopImmediatePropagation();closeVideoContextMenu(true);}
+},true);
+function showVideoContextMenu(event,record,anchor){
+ closeVideoContextMenu();
+ const menu=element('div','video-context-menu'),copy=element('button','','复制视频链接');
+ const link=LocalizationVideoLibrary.link(LocalizationVideoLibrary.identity(record));
+ copy.addEventListener('click',async()=>{
+  try{
+   if(nativeApp)await invokeNative('copy_video_link',{text:link});
+   else await navigator.clipboard.writeText(link);
+   setNotice('已复制视频链接。');
+  }catch(error){MidaDiagnostics.report(error);setNotice('复制视频链接失败：'+String(error?.message||error));}
+  closeVideoContextMenu(true);
+ });
+ menu.append(copy);root.append(menu);activeVideoMenu={menu,anchor};
+ const box=anchor.getBoundingClientRect();
+ menu.style.left=Math.max(0,Math.min(event.clientX||box.left,innerWidth-menu.offsetWidth))+'px';
+ menu.style.top=Math.max(0,Math.min(event.clientY||box.bottom,innerHeight-menu.offsetHeight))+'px';
+ copy.focus();
+}
+function globalVideoReferences(task){
+ const entries=[
+  ...LocalizationVideoLibrary.readReferences(task,currentProjectId),
+  ...videoLibrary.ranges(currentProjectId,task.partName)
+ ];
+ return [...new Map(entries.map(ref=>[JSON.stringify([ref.video,ref.startMs,ref.endMs]),ref])).values()];
+}
 function renderGlobalVideoControls(){
  const task=tasks[state.active],allowed=canAnnotateVideo(task);
- const range=allowed&&videoLibrary.range(currentProjectId,task.partName);
+ const count=allowed?globalVideoReferences(task).length:0;
  const edit=find('#loc-global-video-edit'),play=find('#loc-global-video-play');
  edit.hidden=!allowed||Boolean(historyView);
- edit.textContent=range?'编辑视频标注':'标注视频';
- play.hidden=!range;
- play.title=range?LocalizationVideoLibrary.formatTime(range.startMs)+' – '+LocalizationVideoLibrary.formatTime(range.endMs):'';
+ edit.textContent=count?'视频标注':'标注视频';
+ play.hidden=!count;
+ play.textContent=count>1?'查看关联视频（'+count+'）':'播放关联视频';
+}
+function videoReferenceLabel(ref){
+ const record=videoLibrary.findVideo(ref.video);
+ const name=record?videoLibrary.label(record):JSON.parse(ref.video)[1]+' · '+LocalizationVideoLibrary.missing;
+ return ref.startMs===undefined?name:name+' · '+LocalizationVideoLibrary.formatTime(ref.startMs)+' – '+LocalizationVideoLibrary.formatTime(ref.endMs);
+}
+function playGlobalVideoReference(ref){
+ const record=videoLibrary.findVideo(ref.video);
+ const range=ref.startMs===undefined?null:ref;
+ void previewPlayer.playRecording(record,range);
 }
 function showGlobalVideoRange(){
  const task=tasks[state.active],project=currentProjectId;
  if(!canAnnotateVideo(task)||historyView)return;
  const content=openDialog('标注视频 · '+taskDisplayName(task));
- const saved=videoLibrary.range(project,task.partName);
+ const list=element('div'),status=element('p','helper');
+ status.setAttribute('role','status');
+ const author=LocalizationVideoLibrary.readReferences(task,project);
+ let ranges=videoLibrary.ranges(project,task.partName),editing=null;
  const selectedVideo=previewPlayer.libraryPlayback?.record;
  const select=element('select');
- select.setAttribute('aria-label','预览视频');
- const placeholder=element('option','','选择已导入的视频');
+ select.setAttribute('aria-label','从视频库选择');
+ const placeholder=element('option','','从视频库选择');
  placeholder.value='';select.append(placeholder);
  for(const record of videoLibrary.records){
   const option=element('option','',videoLibrary.label(record));option.value=LocalizationVideoLibrary.identity(record);select.append(option);
  }
- if(saved&&!videoLibrary.findVideo(saved.video)){
-  const missing=element('option','',LocalizationVideoLibrary.missing);missing.value=saved.video;select.append(missing);
+ const link=element('input');
+ link.type='text';link.placeholder='粘贴视频链接';link.setAttribute('aria-label','视频链接');
+ select.addEventListener('change',()=>{if(select.value)link.value=LocalizationVideoLibrary.link(select.value);});
+ if(selectedVideo){
+  select.value=LocalizationVideoLibrary.identity(selectedVideo);
+  link.value=LocalizationVideoLibrary.link(select.value||LocalizationVideoLibrary.identity(selectedVideo));
  }
- select.value=saved?.video||(selectedVideo?LocalizationVideoLibrary.identity(selectedVideo):'');
- const videoField=element('label','dialogline');videoField.append(element('span','','视频'),select);content.append(videoField);
- const status=element('p','helper');
- status.setAttribute('role','status');
- const timeField=(name,ms)=>{
+ content.append(list,select,link);
+ const timeField=name=>{
   const row=element('div','video-range-time'),label=element('label','',name),input=element('input'),capture=element('button','','取播放位置');
   label.htmlFor=input.id=name==='开始时间'?'loc-video-start':'loc-video-end';
-  input.type='text';input.placeholder='0:23.500';input.value=ms===undefined?'':LocalizationVideoLibrary.formatTime(ms);
+  input.type='text';input.placeholder='0:23.500';
   capture.addEventListener('click',()=>{
-   const record=previewPlayer.libraryPlayback?.record;
-   if(!record||LocalizationVideoLibrary.identity(record)!==select.value||previewPlayer.video.readyState<1){
-    status.textContent='先在右侧视频库定位到这份视频的播放位置。';return;
-   }
-   input.value=LocalizationVideoLibrary.formatTime(Math.round(previewPlayer.video.currentTime*1000));status.textContent='';
+   try{
+    const video=LocalizationVideoLibrary.readLink(link.value.trim(),project);
+    const record=previewPlayer.libraryPlayback?.record;
+    if(!record||LocalizationVideoLibrary.identity(record)!==video||previewPlayer.video.readyState<1)
+     throw new Error('先在右侧视频库定位到这份视频的播放位置。');
+    input.value=LocalizationVideoLibrary.formatTime(Math.round(previewPlayer.video.currentTime*1000));status.textContent='';
+   }catch(error){status.textContent=error.message;}
   });
   row.append(label,input,capture);content.append(row);return input;
  };
- const start=timeField('开始时间',saved?.startMs),end=timeField('结束时间',saved?.endMs);
- const actions=element('div','dialogbottom'),save=element('button','primary','保存标注');
- if(saved){
-  const remove=element('button','','清除标注');
-  remove.addEventListener('click',()=>{try{videoLibrary.saveRange(project,task.partName,null);closeDialog();}catch(error){status.textContent=error.message;}});actions.append(remove);
+ const start=timeField('开始时间'),end=timeField('结束时间');
+ const actions=element('div','dialogbottom'),save=element('button','primary','添加关联'),cancel=element('button','','取消编辑');
+ cancel.hidden=true;
+ function clearForm(){
+  editing=null;save.textContent='添加关联';cancel.hidden=true;
+  select.value='';link.value='';start.value='';end.value='';
+ }
+ cancel.addEventListener('click',clearForm);
+ function replaceRanges(next){
+  videoLibrary.saveRanges(project,task.partName,next);ranges=next;render();
+ }
+ function render(){
+  list.replaceChildren();
+  for(const [ref,local] of [...author.map(ref=>[ref,false]),...ranges.map(ref=>[ref,true])]){
+   const row=element('div','dialogline'),play=element('button','',videoReferenceLabel(ref));
+   play.addEventListener('click',()=>{closeDialog();playGlobalVideoReference(ref);});
+   row.append(play);
+   if(local){
+    const edit=element('button','','编辑'),remove=element('button','','移除');
+    edit.addEventListener('click',()=>{
+     editing=ref;save.textContent='保存关联';cancel.hidden=false;
+     link.value=LocalizationVideoLibrary.link(ref.video);select.value=ref.video;
+     start.value=ref.startMs===undefined?'':LocalizationVideoLibrary.formatTime(ref.startMs);
+     end.value=ref.endMs===undefined?'':LocalizationVideoLibrary.formatTime(ref.endMs);
+     status.textContent='';link.focus();
+    });
+    remove.addEventListener('click',()=>{
+     try{replaceRanges(ranges.filter(item=>item!==ref));if(editing===ref)clearForm();}
+     catch(error){status.textContent=error.message;}
+    });
+    row.append(edit,remove);
+   }
+   list.append(row);
+  }
  }
  save.addEventListener('click',()=>{
-  const record=videoLibrary.findVideo(select.value),startMs=LocalizationVideoLibrary.parseTime(start.value),endMs=LocalizationVideoLibrary.parseTime(end.value);
-  if(!record){status.textContent=select.value?LocalizationVideoLibrary.missing:'请先选择已导入的视频。';return;}
-  if(!Number.isFinite(startMs)||!Number.isFinite(endMs)||endMs<=startMs){status.textContent='请输入有效时间，结束时间须晚于开始时间。';return;}
-  if(Number.isSafeInteger(record.durationMs)&&endMs>record.durationMs){status.textContent='结束时间超过视频长度。';return;}
-  const range={video:select.value,startMs,endMs};
-  try{videoLibrary.saveRange(project,task.partName,range);closeDialog();void previewPlayer.playRecording(record,range);}
-  catch(error){status.textContent=error.message;}
+  try{
+   const video=LocalizationVideoLibrary.readLink(link.value.trim(),project),record=videoLibrary.findVideo(video),ref={video};
+   if(start.value.trim()||end.value.trim()){
+    const startMs=LocalizationVideoLibrary.parseTime(start.value),endMs=LocalizationVideoLibrary.parseTime(end.value);
+    if(!LocalizationVideoLibrary.validTimes(startMs,endMs))throw new Error('请输入有效的起止时间，结束须晚于开始。');
+    if(Number.isSafeInteger(record?.durationMs)&&endMs>record.durationMs)throw new Error('结束时间超过视频长度。');
+    Object.assign(ref,{startMs,endMs});
+   }
+   if([...author,...ranges].some(item=>item!==editing&&item.video===video&&item.startMs===ref.startMs&&item.endMs===ref.endMs))
+    throw new Error('这个视频位置已经关联。');
+   if(!editing&&ranges.length>=100)throw new Error('每张表最多保存 100 个本机视频标注。');
+   replaceRanges(editing?ranges.map(item=>item===editing?ref:item):[...ranges,ref]);clearForm();
+   status.textContent=record?'已保存视频关联。':LocalizationVideoLibrary.missing;
+  }catch(error){status.textContent=error.message;}
  });
- actions.append(save);content.append(status,actions);select.focus();
+ actions.append(cancel,save);content.append(status,actions);render();link.focus();
 }
 function renderPreviewLayout(){
  const bottom=state.previewPlacement==='bottom';const expanded=previewPlayer.state.expanded;
@@ -529,6 +620,7 @@ function validateWorkspace(snapshot){
   requireValue(task&&typeof task.partName==='string'&&typeof task.language==='string'&&Array.isArray(task.entries)&&task.entries.length,'自动保存任务结构无效。');
   unitMetadata(task);
   readTableNote(task);
+  LocalizationVideoLibrary.readReferences(task,snapshot.currentProjectId);
   if(task.dialogueReferenceImages!=null){
    requireValue(isSplitGlobal(task),'只有全局对白任务可以携带逐句参考图片。');
    validateDialogueReferenceImages(task.dialogueReferenceImages,new Set(task.entries.map(entry=>entry.key)));
@@ -1191,8 +1283,16 @@ find('#loc-global-video-edit').addEventListener('click',async()=>{
 find('#loc-global-video-play').addEventListener('click',async()=>{
  const task=tasks[state.active];await videoLibrary.refresh();
  if(tasks[state.active]!==task||!canAnnotateVideo(task))return;
- const range=videoLibrary.range(currentProjectId,task.partName);
- if(range)void previewPlayer.playRecording(videoLibrary.findVideo(range.video),range);
+ const refs=globalVideoReferences(task);
+ if(refs.length===1){playGlobalVideoReference(refs[0]);return;}
+ if(!refs.length)return;
+ const content=openDialog('关联视频 · '+taskDisplayName(task)),list=element('div','video-library-list');
+ for(const ref of refs){
+  const button=element('button','',videoReferenceLabel(ref));
+  button.addEventListener('click',()=>{closeDialog();playGlobalVideoReference(ref);});
+  list.append(button);
+ }
+ content.append(list);
 });
 find('#loc-json-export').addEventListener('click',openTranslationExport);
 find('#loc-json-import').addEventListener('click',openTranslationImport);
@@ -1221,7 +1321,7 @@ find('#loc-excel-export').addEventListener('click',exportExcel);
 async function packet(mode){
  requireValue(tasks.length&&currentProjectId&&fileVersion&&state.selected.size,'请先导入 ZIP 并勾选交付任务。');
  const document={format:'mida-localization',formatVersion:1,projectId:currentProjectId,parentPackageId:currentPackageId,fileVersion:{...fileVersion,revision:Math.max(exportSequence,fileVersion.revision)},deliveryState:mode,tasks:[...state.selected].sort((left,right)=>left-right).map(index=>{
-  const {dialogueReferenceImages,...task}=tasks[index];
+  const {dialogueReferenceImages,videoReferences,...task}=tasks[index];
   return structuredClone(task);
  })};
  const data=await LocalizationWorkload.makePacket(workLedger,document);
@@ -1257,6 +1357,8 @@ async function planMerge(incoming,checkpoint){
  if(note!==undefined)metadataUpdates.tableNote=note;
  const references=Object.hasOwn(incoming.task,'dialogueReferenceImages')?incoming.task.dialogueReferenceImages:previous.dialogueReferenceImages;
  if(references!==undefined)metadataUpdates.dialogueReferenceImages=references;
+ const videoReferences=incoming.task.videoReferences??previous.videoReferences;
+ if(videoReferences!==undefined)metadataUpdates.videoReferences=videoReferences;
  if(incoming.task.taskVersion<previous.taskVersion)throw new Error('这是旧版本 v'+incoming.task.taskVersion+'，不会覆盖当前 v'+previous.taskVersion+'。');
  if(incoming.task.taskVersion===previous.taskVersion){
   if(incoming.task.sourceHash!==previous.sourceHash||incoming.task.targetLocalizationHashAtExport!==previous.targetLocalizationHashAtExport)throw new Error('同一任务版本的内容标识不一致，未覆盖现有编辑。');
@@ -1506,6 +1608,8 @@ async function validateDialogueData(data,manifest,taskKeys,asset,checkpoint){
   delete task.dialogueReferenceImages;
   Object.assign(task,metadata);
   readTableNote(task);
+  LocalizationVideoLibrary.readReferences(task,manifest.projectId);
+  requireValue(!data.parentPackageId||!Object.hasOwn(task,'videoReferences'),'只有工作包可以提供全局表视频关联。');
   const identity=JSON.stringify([task.partName,task.language]);requireValue(!taskKeys.has(identity),'出现重复片段语言任务。');taskKeys.add(identity);
   requireValue(Number.isSafeInteger(task.taskVersion)&&task.taskVersion>0&&validHash(task.sourceHash)&&(validHash(task.targetLocalizationHashAtExport)||task.targetLocalizationHashAtExport===null),'任务版本或来源哈希无效。');
   requireValue(['latest','outdated','unsupported'].includes(task.versionStatusAtExport)&&typeof task.reviewAllRequired==='boolean','任务版本状态无效。');

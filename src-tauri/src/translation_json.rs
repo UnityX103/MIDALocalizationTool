@@ -21,6 +21,14 @@ pub fn copy_translation_json(app: tauri::AppHandle, text: String) -> Result<(), 
     app.clipboard().write_text(text).map_err(|error| format!("复制失败：{error}"))
 }
 
+#[tauri::command]
+pub fn copy_video_link(app: tauri::AppHandle, text: String) -> Result<(), String> {
+    if !text.starts_with("mida-video:") || text.len() > 4096 || text.chars().any(char::is_control) {
+        return Err("视频链接无效".into());
+    }
+    app.clipboard().write_text(text).map_err(|error| format!("复制失败：{error}"))
+}
+
 fn validate_path(path: &Path) -> Result<(), String> {
     if !path.extension().and_then(|extension| extension.to_str())
         .is_some_and(|extension| extension.eq_ignore_ascii_case("json")) {
