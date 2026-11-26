@@ -8,7 +8,9 @@ use uuid::Uuid;
 
 pub const MAX_VIDEO_BYTES: u64 = 512 * 1024 * 1024;
 pub const MAX_ZIP_BYTES: u64 = 2 * 1024 * 1024 * 1024;
-const MAX_MAP_BYTES: u64 = 64 * 1024 * 1024;
+pub(crate) const VIDEO_ONLY: &str = "video-only";
+pub(crate) const VIDEO_INFO_FILE: &str = "video-info.json";
+const MAX_MEDIA_JSON_BYTES: u64 = 64 * 1024 * 1024;
 const MISSING: &str = "该备份的视频已清理";
 
 pub struct StagedImport {
@@ -273,18 +275,18 @@ fn recording_directory(
     Ok(path)
 }
 
-fn read_map(path: &Path) -> Result<Value, String> {
+fn read_media_json(path: &Path) -> Result<Value, String> {
     safe_path(path)?;
     let file = File::open(path).map_err(|_| MISSING.to_owned())?;
-    if file.metadata().map_err(|error| error.to_string())?.len() > MAX_MAP_BYTES {
-        return Err("媒体地图过大".into());
+    if file.metadata().map_err(|error| error.to_string())?.len() > MAX_MEDIA_JSON_BYTES {
+        return Err("媒体信息文件过大".into());
     }
     let mut bytes = Vec::new();
-    file.take(MAX_MAP_BYTES + 1)
+    file.take(MAX_MEDIA_JSON_BYTES + 1)
         .read_to_end(&mut bytes)
         .map_err(|error| error.to_string())?;
-    if bytes.len() as u64 > MAX_MAP_BYTES {
-        return Err("媒体地图过大".into());
+    if bytes.len() as u64 > MAX_MEDIA_JSON_BYTES {
+        return Err("媒体信息文件过大".into());
     }
     serde_json::from_slice(&bytes).map_err(|error| error.to_string())
 }
@@ -300,8 +302,12 @@ pub fn resolve(
         return Err("录制标识无效".into());
     }
     let directory = recording_directory(root, project, part, media_id)?;
-    let map = read_map(&directory.join("dialogue-map.json"))?;
-    if map["projectId"] != project || map["partName"] != part || map["recordingId"] != recording {
+    let video_info_path = directory.join(VIDEO_INFO_FILE);
+    safe_path(&video_info_path)?;
+    let video_only = video_info_path.is_file();
+    let metadata_path = if video_only { video_info_path } else { directory.join("dialogue-map.json") };
+    let metadata = read_media_json(&metadata_path)?;
+    if metadata["projectId"] != project || metadata["partName"] != part || metadata["recordingId"] != recording {
         return Err("媒体引用身份不一致".into());
     }
     let video = directory.join("video.mp4");
@@ -309,7 +315,15 @@ pub fn resolve(
     if !video.is_file() {
         return Err(MISSING.into());
     }
-    Ok((video, map))
+    if video_only {
+        let length = integer(&metadata, "byteLength", 1)?;
+        if length > MAX_VIDEO_BYTES || !crate::package::valid_hash(metadata.get("videoSha256"))
+            || fs::metadata(&video).map_err(|error| error.to_string())?.len() != length {
+            return Err("小游戏视频长度或 SHA-256 信息无效".into());
+        }
+        return Ok((video, Value::Null));
+    }
+    Ok((video, metadata))
 }
 
 pub fn validate_references(snapshot: &Value) -> Result<(), String> {
@@ -320,6 +334,8 @@ pub fn validate_references(snapshot: &Value) -> Result<(), String> {
         .as_object()
         .filter(|previews| previews.len() <= 1000)
         .ok_or("工作区媒体引用无效")?;
+    let tasks = snapshot["tasks"].as_array().ok_or("工作区任务无效")?;
+    let minigame_parts: HashSet<_> = tasks.iter().filter_map(crate::package::minigame_preview_part).collect();
     for (part, preview) in previews {
         if !crate::package::valid_part(part)
             || !valid_uuid(text(preview, "recordingId")?)
@@ -327,17 +343,22 @@ pub fn validate_references(snapshot: &Value) -> Result<(), String> {
         {
             return Err("工作区媒体引用身份无效".into());
         }
+        let project = text(snapshot, "currentProjectId")?;
+        if let Some(mode) = preview.get("mode") {
+            if mode != VIDEO_ONLY || preview.get("map").is_some()
+                || !crate::package::valid_hash(preview.get("videoSha256")) || !minigame_parts.contains(part)
+                || tasks.iter().any(|task| task["partName"] == *part) {
+                return Err("工作区小游戏视频的模块归属或引用无效".into());
+            }
+            continue;
+        }
         if !preview["map"].is_object()
             || preview["map"]["partName"] != *part
             || preview["map"]["recordingId"] != preview["recordingId"]
         {
             return Err("工作区媒体地图引用无效".into());
         }
-        let project = text(snapshot, "currentProjectId")?;
-        if !snapshot["tasks"]
-            .as_array()
-            .is_some_and(|tasks| tasks.iter().any(|task| crate::package::owns_preview(task, part, &preview["map"])))
-        {
+        if !tasks.iter().any(|task| crate::package::owns_preview(task, part, &preview["map"])) {
             return Err("工作区媒体引用没有对应任务".into());
         }
         validate_stored_map(
@@ -357,8 +378,9 @@ pub fn promote(
     snapshot: &mut Value,
 ) -> Result<Vec<PathBuf>, String> {
     let tasks = snapshot["tasks"].as_array().ok_or("工作区任务无效")?;
+    let minigame_parts: HashSet<_> = tasks.iter().filter_map(crate::package::minigame_preview_part).collect();
     for part in &stage.parts {
-        if !tasks.iter().any(|task| task["partName"] == *part
+        if !minigame_parts.contains(part) && !tasks.iter().any(|task| task["partName"] == *part
             || stage.previews.get(part).is_some_and(|preview| crate::package::owns_preview(task, part, &preview["map"]))) {
             return Err("导入片段不在待保存工作区内".into());
         }

@@ -10,8 +10,8 @@ from contextlib import contextmanager
 from pathlib import Path
 from uuid import uuid4
 
-from package_io import (CHUNK_BYTES, MAX_ENTRY_BYTES, MAX_VIDEO_BYTES, MAX_ZIP_BYTES, parse_json,
-                        read_package, validate_map, valid_text)
+from package_io import (CHUNK_BYTES, MAX_ENTRY_BYTES, MAX_VIDEO_BYTES, MAX_ZIP_BYTES, VIDEO_ONLY,
+                        parse_json, read_package, valid_text)
 
 
 class MediaError(ValueError):
@@ -22,6 +22,10 @@ class MediaError(ValueError):
 
 def opaque_id(value):
     return isinstance(value, str) and re.fullmatch('[0-9a-f]{32}', value) is not None
+
+
+def media_suffixes(record):
+    return ('.mp4',) if record.get('mode') == VIDEO_ONLY else ('.mp4', '.json')
 
 
 def sync_directory(path):
@@ -181,17 +185,21 @@ class MediaStore:
             upload.unlink()
             project_id = result['manifest']['projectId']
             parts = [asset['partName'] for asset in result['manifest']['assets'] if asset['type'] == 'localization-dialogues']
-            parts = list(dict.fromkeys([*parts, *result['previews']]))
+            parts = list(dict.fromkeys([*parts, *result.pop('minigameParts'), *result['previews']]))
             records = {}
             for part_name, preview in result['previews'].items():
                 media_id = preview['mediaId']
                 video = self.staged_path(token, media_id, '.mp4')
-                mapping = self.staged_path(token, media_id, '.json')
-                map_bytes = mapping.read_bytes()
-                records[part_name] = {'mediaId': media_id, 'recordingId': preview['recordingId'],
-                    'sha256': preview['map']['videoSha256'], 'byteLength': video.stat().st_size,
-                    'mapSha256': hashlib.sha256(map_bytes).hexdigest(), 'mapByteLength': len(map_bytes)}
-                for path in (video, mapping):
+                record = {'mediaId': media_id, 'recordingId': preview['recordingId'], 'byteLength': video.stat().st_size}
+                if preview.get('mode') == VIDEO_ONLY:
+                    record.update(mode=VIDEO_ONLY, sha256=preview['videoSha256'])
+                else:
+                    map_bytes = self.staged_path(token, media_id, '.json').read_bytes()
+                    record.update(sha256=preview['map']['videoSha256'], mapSha256=hashlib.sha256(map_bytes).hexdigest(),
+                                  mapByteLength=len(map_bytes))
+                records[part_name] = record
+                for suffix in media_suffixes(record):
+                    path = self.staged_path(token, media_id, suffix)
                     with path.open('rb') as stored:
                         os.fsync(stored.fileno())
             sync_directory(directory)
@@ -262,11 +270,10 @@ class MediaStore:
             raise MediaError('媒体导入暂存不存在', 404)
         return row
 
-    def verify_record(self, record, video, mapping):
-        if (not video.is_file() or video.is_symlink() or not mapping.is_file() or mapping.is_symlink()
-                or not 0 < record['byteLength'] <= MAX_VIDEO_BYTES
-                or not 0 < record['mapByteLength'] <= MAX_ENTRY_BYTES
-                or video.stat().st_size != record['byteLength'] or mapping.stat().st_size != record['mapByteLength']):
+    def verify_record(self, record, paths):
+        video = paths['.mp4']
+        if (not video.is_file() or video.is_symlink() or not 0 < record['byteLength'] <= MAX_VIDEO_BYTES
+                or video.stat().st_size != record['byteLength']):
             raise MediaError('预览媒体已丢失或已清理', 404)
         digest = hashlib.sha256()
         count = 0
@@ -281,11 +288,17 @@ class MediaStore:
                 digest.update(chunk)
         if count != record['byteLength'] or digest.hexdigest() != record['sha256']:
             raise MediaError('预览视频校验失败', 409)
+        if record.get('mode') == VIDEO_ONLY:
+            return
+        mapping = paths['.json']
+        if (not mapping.is_file() or mapping.is_symlink() or not 0 < record['mapByteLength'] <= MAX_ENTRY_BYTES
+                or mapping.stat().st_size != record['mapByteLength']):
+            raise MediaError('预览映射已丢失或已清理', 404)
         with mapping.open('rb') as source:
             content = source.read(MAX_ENTRY_BYTES + 1)
         if len(content) != record['mapByteLength'] or hashlib.sha256(content).hexdigest() != record['mapSha256']:
             raise MediaError('预览映射校验失败', 409)
-        return dict(record, videoPath=video, mapBytes=content, map=parse_json(content.decode('utf-8')))
+        parse_json(content.decode('utf-8'))
 
     def cleanup_garbage(self, database, token=None):
         rows = database.execute('SELECT media_id, token FROM garbage' + (' WHERE token=?' if token else ''),
@@ -331,13 +344,13 @@ class MediaStore:
                     raise MediaError('同片段已由其他导入更新，请重新导入；旧媒体未修改', 409)
                 for record in records.values():
                     paths = {}
-                    for suffix in ('.mp4', '.json'):
+                    for suffix in media_suffixes(record):
                         staged = self.staged_path(token, record['mediaId'], suffix)
                         target = self.object_path(record['mediaId'], suffix)
                         paths[suffix] = staged if staged.exists() else target
-                    self.verify_record(record, paths['.mp4'], paths['.json'])
+                    self.verify_record(record, paths)
                 for record in records.values():
-                    for suffix in ('.mp4', '.json'):
+                    for suffix in media_suffixes(record):
                         staged = self.staged_path(token, record['mediaId'], suffix)
                         if staged.exists():
                             staged.replace(self.object_path(record['mediaId'], suffix))

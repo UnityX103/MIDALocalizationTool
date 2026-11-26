@@ -1,3 +1,4 @@
+use crate::media::VIDEO_ONLY;
 use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
 use std::collections::{HashMap, HashSet};
@@ -15,6 +16,9 @@ const MAX_ENTRIES: usize = 100_000;
 const MAX_SAFE_INTEGER: u64 = 9_007_199_254_740_991;
 const IDENTITY_FIELDS: [&str; 4] = ["projectId", "packageId", "fileVersion", "exportedAt"];
 const UNIT_FIELDS: [&str; 2] = ["unitKind", "chapterName"];
+const VIDEO_ONLY_FIELDS: [&str; 8] = [
+    "id", "partName", "type", "path", "sha256", "byteLength", "recordingId", "previewMode",
+];
 
 pub(crate) fn unit_metadata(value: &Value) -> Result<Map<String, Value>, String> {
     let mut metadata = Map::new();
@@ -203,11 +207,15 @@ pub fn read_package(path: &Path, stage: &mut crate::media::StagedImport, progres
     let mut delivery = None;
     let mut counts = TaskCounts::default();
     let mut workload_progress = crate::workload::TaskProgress::default();
+    let mut minigame_parts = HashSet::new();
     for (asset_index, asset) in assets.iter().enumerate() {
         progress(0.65 + 0.20 * asset_index as f64 / assets.len() as f64, "校验对话数据")?;
         if asset.get("type").and_then(Value::as_str) != Some("localization-dialogues") {
             if version == 3 && matches!(asset["type"].as_str(), Some("localization-preview-video" | "localization-preview-map")) { continue; }
             return Err("不支持的片段资产类型".into());
+        }
+        if asset.get("previewMode").is_some() {
+            return Err("只有小游戏视频可以声明 previewMode".into());
         }
         let part_name = nonempty_text(asset, "partName")?;
         let metadata = unit_metadata(asset)?;
@@ -263,10 +271,14 @@ pub fn read_package(path: &Path, stage: &mut crate::media::StagedImport, progres
         }
         delivery = Some(current_delivery);
         validate_tasks(&data, Some(part_name), &mut counts)?;
-        if manifest.get("workload").is_some() {
-            for task in data["tasks"].as_array().ok_or("对话任务无效")? { workload_progress.add(task)?; }
+        let tasks = data["tasks"].as_array().ok_or("对话任务无效")?;
+        if asset["unitKind"] != "chapter" {
+            minigame_parts.extend(tasks.iter().filter_map(minigame_preview_part));
         }
-        for value in std::iter::once(&data).chain(data["tasks"].as_array().ok_or("对话任务无效")?) {
+        if manifest.get("workload").is_some() {
+            for task in tasks { workload_progress.add(task)?; }
+        }
+        for value in std::iter::once(&data).chain(tasks) {
             if unit_metadata(value)?.iter().any(|(field, value)|
                 metadata.get(field).and_then(Value::as_str).unwrap_or("") != value.as_str().unwrap_or("")) {
                 return Err("JSON 根、任务与清单的本地化单元元数据不一致".into());
@@ -276,12 +288,18 @@ pub fn read_package(path: &Path, stage: &mut crate::media::StagedImport, progres
     }
     if stage.parts.is_empty() { return Err("ZIP 缺少对话片段".into()); }
     crate::workload::validate_summary(&manifest, &workload_progress)?;
+    let dialogue_parts: HashSet<_> = stage.parts.iter().map(|part| casefold(part)).collect();
     let mut media_assets: HashMap<&str, (Option<&Value>, Option<&Value>)> = HashMap::new();
     for asset in assets.iter().filter(|asset| asset["type"] != "localization-dialogues") {
         let part = nonempty_text(asset, "partName")?;
         part_asset_path(part)?;
-        validate_media_owner(&Value::Null, part, assets)?;
         let video = asset["type"] == "localization-preview-video";
+        if let Some(mode) = asset.get("previewMode") {
+            if !video || mode != VIDEO_ONLY || !asset.as_object().is_some_and(|fields|
+                fields.keys().all(|field| VIDEO_ONLY_FIELDS.contains(&field.as_str()))) {
+                return Err("小游戏视频的资产字段或 previewMode 无效".into());
+            }
+        }
         let suffix = if video { "video.mp4" } else { "dialogue-map.json" };
         let expected_path = format!("previews/{part}/{suffix}");
         let expected_id = format!("{part}:{}", if video { "video" } else { "map" });
@@ -294,33 +312,50 @@ pub fn read_package(path: &Path, stage: &mut crate::media::StagedImport, progres
         if video { pair.0 = Some(asset); } else { pair.1 = Some(asset); }
     }
     for asset in assets.iter().filter(|asset| asset["type"] == "localization-dialogues") {
-        if preview_parts(asset)?.iter().any(|part| !media_assets.contains_key(part)) {
+        if preview_parts(asset)?.iter().any(|part| !media_assets.get(part).is_some_and(|(video, map)| video.is_some() && map.is_some())) {
             return Err("previewPartNames 只能声明本 ZIP 实际携带的配对媒体".into());
         }
     }
     let media_count = media_assets.len().max(1);
     for (media_index, (part, (video_asset, map_asset))) in media_assets.into_iter().enumerate() {
-        progress(0.85 + 0.15 * media_index as f64 / media_count as f64, "校验视频映射")?;
+        progress(0.85 + 0.15 * media_index as f64 / media_count as f64, "校验预览媒体")?;
         let video_asset = video_asset.ok_or("媒体地图缺少配对视频")?;
-        let map_asset = map_asset.ok_or("媒体视频缺少配对地图")?;
         let recording = nonempty_text(video_asset, "recordingId")?;
-        if map_asset["recordingId"] != recording { return Err("媒体录制身份不配对".into()); }
         let video_path = nonempty_text(video_asset, "path")?;
         let (identifier, path, hash, length) = videos.remove(video_path).ok_or("媒体视频文件缺失")?;
-        let map_bytes = files.remove(nonempty_text(map_asset, "path")?).ok_or("媒体地图文件缺失")?;
-        if video_asset["sha256"] != hash || video_asset["byteLength"].as_u64() != Some(length)
-            || map_asset["sha256"] != sha256(&map_bytes) || map_asset["byteLength"].as_u64() != Some(map_bytes.len() as u64) {
+        if video_asset["sha256"] != hash || video_asset["byteLength"].as_u64() != Some(length) {
             return Err("媒体资产 SHA256 或 byteLength 不一致".into());
         }
-        let map: Value = serde_json::from_slice(&map_bytes).map_err(|error| format!("媒体地图不是 UTF-8 JSON：{error}"))?;
-        crate::media::validate_map(&map, &stage.project_id, part, recording, &hash)?;
-        validate_media_owner(&map, part, assets)?;
-        let map_path = path.parent().ok_or("媒体目录无效")?.join("dialogue-map.json");
-        let mut output = File::create(map_path).map_err(|error| error.to_string())?;
-        output.write_all(&map_bytes).map_err(|error| error.to_string())?;
+        let (name, metadata, reference) = if video_asset["previewMode"] == VIDEO_ONLY {
+            if !minigame_parts.contains(part) { return Err(format!("小游戏视频缺少对应的模块任务：{part}")); }
+            if map_asset.is_some() || dialogue_parts.contains(&casefold(part)) {
+                return Err("小游戏视频的模块标识与片段或配对媒体冲突".into());
+            }
+            let info = json!({"projectId":stage.project_id,"partName":part,"recordingId":recording,"byteLength":length,"videoSha256":hash});
+            let bytes = serde_json::to_vec(&info).map_err(|error| error.to_string())?;
+            (crate::media::VIDEO_INFO_FILE, bytes, json!({"recordingId":recording,"mediaId":identifier,"mode":VIDEO_ONLY,"videoSha256":hash}))
+        } else {
+            if minigame_parts.contains(part) { return Err(format!("配对媒体与小游戏视频模块标识冲突：{part}")); }
+            let map_asset = map_asset.ok_or("媒体视频缺少配对地图")?;
+            if map_asset["recordingId"] != recording { return Err("媒体录制身份不配对".into()); }
+            let map_bytes = files.remove(nonempty_text(map_asset, "path")?).ok_or("媒体地图文件缺失")?;
+            if map_asset["sha256"] != sha256(&map_bytes) || map_asset["byteLength"].as_u64() != Some(map_bytes.len() as u64) {
+                return Err("媒体资产 SHA256 或 byteLength 不一致".into());
+            }
+            let map: Value = serde_json::from_slice(&map_bytes).map_err(|error| format!("媒体地图不是 UTF-8 JSON：{error}"))?;
+            crate::media::validate_map(&map, &stage.project_id, part, recording, &hash)?;
+            validate_media_owner(&map, part, assets)?;
+            ("dialogue-map.json", map_bytes, json!({"recordingId":recording,"mediaId":identifier,"map":map}))
+        };
+        let metadata_path = path.parent().ok_or("媒体目录无效")?.join(name);
+        let mut output = File::create(metadata_path).map_err(|error| error.to_string())?;
+        output.write_all(&metadata).map_err(|error| error.to_string())?;
         output.sync_all().map_err(|error| error.to_string())?;
-        stage.previews.insert(part.into(), json!({"recordingId":recording,"mediaId":identifier,"map":map}));
+        stage.previews.insert(part.into(), reference);
         if !stage.parts.iter().any(|name| name == part) { stage.parts.push(part.into()); }
+    }
+    for part in minigame_parts {
+        if !stage.parts.contains(&part) { stage.parts.push(part); }
     }
     if !files.is_empty() || !videos.is_empty() { return Err("ZIP 文件与清单不一致，存在未声明的资产".into()); }
     Ok(json!({"manifest": manifest, "assets": texts, "mediaImportToken":stage.token,"previews":stage.previews}))
@@ -462,7 +497,7 @@ fn safe_integer(value: Option<&Value>, minimum: u64) -> bool {
         .is_some_and(|number| (minimum..=MAX_SAFE_INTEGER).contains(&number))
 }
 
-fn valid_hash(value: Option<&Value>) -> bool {
+pub(crate) fn valid_hash(value: Option<&Value>) -> bool {
     value.and_then(Value::as_str).is_some_and(|text| {
         text.len() == 64
             && text
@@ -519,7 +554,7 @@ struct TaskCounts {
     identities: HashSet<(String, String)>,
 }
 
-pub(crate) fn validate_source_snapshots(entry: &Value) -> Result<(), String> {
+pub(crate) fn validate_entry_snapshots(task: &Value, entry: &Value) -> Result<(), String> {
     for field in ["currentSource", "localizationSourceAtExport", "translationAtExport"] {
         if entry.get(field).and_then(Value::as_str).is_none() {
             return Err(format!("来源快照必须是文本：{field}"));
@@ -529,6 +564,9 @@ pub(crate) fn validate_source_snapshots(entry: &Value) -> Result<(), String> {
         if !english.is_string() {
             return Err("旧英文快照 englishTranslationAtExport 必须是文本".into());
         }
+    }
+    if entry.get("draftTranslation").is_some_and(|draft| !is_unity_minigame(task) || !draft.is_string()) {
+        return Err("只有小游戏资产文本可以携带草稿译文，且草稿译文必须是文本".into());
     }
     Ok(())
 }
@@ -576,7 +614,7 @@ fn validate_tasks(
         }
         let mut keys = HashSet::new();
         for entry in entries {
-            validate_source_snapshots(entry)?;
+            validate_entry_snapshots(task, entry)?;
             let key = nonempty_text(entry, "key")?;
             if !keys.insert(key) {
                 return Err(format!("词条标识重复：{key}"));
@@ -644,10 +682,25 @@ fn validate_tasks(
     Ok(())
 }
 
-fn allows_empty_translation(task: &Value, entry: &Value) -> bool {
+fn is_unity_minigame(task: &Value) -> bool {
     task.get("sourceKind").and_then(Value::as_str) == Some("unity-minigame")
         && task.get("assetProtocolVersion").and_then(Value::as_u64) == Some(1)
-        && entry.get("allowEmpty").and_then(Value::as_bool) == Some(true)
+}
+
+pub(crate) fn minigame_preview_part(task: &Value) -> Option<String> {
+    if !is_unity_minigame(task) || task["unitKind"] == "chapter" { return None; }
+    let module = task["moduleGuid"].as_str()?;
+    let table = task["tableGuid"].as_str()?;
+    if ![module, table].iter().all(|guid| guid.len() == 32
+        && guid.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))) {
+        return None;
+    }
+    let part = format!("MiniGame.{module}");
+    (task["partName"] == format!("{part}.{table}")).then_some(part)
+}
+
+fn allows_empty_translation(task: &Value, entry: &Value) -> bool {
+    is_unity_minigame(task) && entry.get("allowEmpty").and_then(Value::as_bool) == Some(true)
 }
 
 fn safe_filename(name: &str) -> bool {

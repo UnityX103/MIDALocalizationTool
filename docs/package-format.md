@@ -8,7 +8,7 @@ ZIP 根目录为 `manifest.json`，每个片段分别位于 `parts/<partName>.js
 
 - 纯数据包使用清单 v2。
 - 附带预览视频的输入包使用清单 v3，同一片段包含 `previews/<partName>/video.mp4` 和 `previews/<partName>/dialogue-map.json`。
-- 媒体必须成对，片段和 recordingId 必须一致。清单记录路径、SHA-256、byteLength 及共同版本标识。
+- 片段媒体成对，所属片段和 recordingId 必须一致。小游戏整段视频使用同一清单版本，按模块归属单独存放。清单记录路径、SHA-256、byteLength 及版本标识。
 - 内部对话数据保留 `mida-localization` v1 格式、projectId、packageId、fileVersion 及来源哈希；清单版本与内部对话格式版本不是同一概念。
 - 导出只包含选择交付的任务，生成数据清单 v2 和每片段 JSON，不回传视频。
 
@@ -30,6 +30,12 @@ ZIP 根目录为 `manifest.json`，每个片段分别位于 `parts/<partName>.js
 旧 `han-v1` 包先按原规则校验，再重计本地已有记录；历史交付与回执身份保留。
 功能启用前未记录的劳动不自动追溯。外部接收端必须支持新规则才可接收新交付。
 
+## 全局分表用途与逐句参考图片
+
+全局分表任务可在 `tasks[]` 的任务对象携带 `tableNote`，用于说明该表的用途。它是最多 1000 个 UTF-16 代码单元的纯文本，与词条正文、译文、来源哈希及任务归属无关。编辑器在侧栏选中任务的标题后用蓝色显示说明。重导时，缺省表示沿用已有说明，空字符串表示清除说明。
+
+全局对白来源 ZIP 可在分表 JSON 根附加 `dialogueReferenceImages`，以对白 key 为键、`[{ "name": "image.png", "data": "<Base64>" }]` 为值。每句支持多图，同表多语言共用一份。图片受分表 SHA-256 保护，单图上限 8 MiB、每表图片原始字节上限 32 MiB。现有 v2/v3 清单和数据身份不变，旧版读取对话任务时可忽略这一可选字段。支持图片的编辑器在对应对白上提供查看入口，更新源包时同步图片，翻译交付 ZIP 只回传译文任务。
+
 ## 章节本地化单元
 
 章节仍使用 `localization-dialogues`，原 `id`、`partName`、`path` 与任务版本身份不变；章节名就是该单元的 `partName`，文件仍为 `parts/<unit>.json`。清单对话资产、单元 JSON 根及 `tasks[]` 可携带 `unitKind: "chapter" | "part"` 和 `chapterName`，存在时三处必须一致。旧包缺少这些字段仍可导入，不从包名推断单元类型。编辑器保留元数据、来源快照及复核状态，章节与其他任务一样支持编辑、确认、选择交付和版本合并，不提供章节录制。
@@ -50,9 +56,11 @@ ZIP 根目录为 `manifest.json`，每个片段分别位于 `parts/<partName>.js
 
 ## 小游戏资产文本与显式空译文
 
-小游戏仍使用 v2 数据 ZIP / v1 JSON 和既有 `localization-dialogues` 资产类型，不改变章节包协议。Unity 在任务中保留 `sourceKind=unity-minigame`、`assetProtocolVersion=1`、`exportId`、模块和子表 ID/GUID；词条保留 `assetGuid`、`notes`、`allowEmpty`。这些只读扩展字段随导入、工作区持久化、版本合并及导出原样保留；客户端不据此直接修改 Unity 文件。
+小游戏使用 v1 JSON 和既有 `localization-dialogues` 数据资产类型。纯数据包使用清单 v2，含整段视频的来源包使用清单 v3。Unity 在任务中保留 `sourceKind=unity-minigame`、`assetProtocolVersion=1`、`exportId`、模块和子表 ID/GUID；词条保留 `assetGuid`、`notes`、`allowEmpty`。这些只读扩展字段随导入、工作区持久化、版本合并及导出原样保留。
 
-小游戏任务列表、当前标题与导入预览显示 `moduleId / tableDisplayName`，没有显示名时使用 `tableId`；缺少有效模块/子表标签时回退 `partName`。内部身份、版本匹配、ZIP 路径与媒体索引仍使用原 `partName`，章节任务显示不变。
+小游戏任务侧栏按 `moduleGuid` 各显示一个可展开的组，组标题显示 `moduleId`，子任务显示 `tableDisplayName` 或 `tableId`。当前任务标题与导入预览显示 `moduleId / tableDisplayName`，缺少有效标签时回退 `partName`。内部身份、版本匹配、ZIP 路径与媒体索引仍使用原 `partName`，章节任务显示不变。
+
+小游戏协议 1 的词条可附带字符串 `draftTranslation`。编辑器以「草稿」显示这份只读候选，导入时保留原有完成状态。使用单条确认或当前表的「一键应用草稿」后，合格文本进入 `translation` 并按现有确认规则计量。批量确认保护已确认内容、本地编辑和已有候选。交付 v2 ZIP 原样保留 `draftTranslation`，Unity 回收已确认的目标语言译文。
 
 只有任务的 `sourceKind` 严格等于 `unity-minigame`、`assetProtocolVersion` 为数字 `1`，且词条 `allowEmpty` 严格为布尔 `true` 时，空字符串或空白译文才能确认。标记缺失、类型错误、其他来源、其他协议版本和所有章节任务继续要求非空译文；不能只在章节词条加 `allowEmpty` 绕过规则。
 
@@ -86,15 +94,17 @@ Unity 回收仍以原资产规则、导出快照、完整 key 集合、模板参
 
 ## 预览媒体
 
-v3 任务 ZIP 允许部分片段含媒体、其他单元仅有文本。除上述章节显式声明的子片段外，每个媒体片段必须包含自己的对话 JSON；声明了媒体的片段要求视频与映射成对、录制身份一致且归属有效。浏览器与桌面导入遵循相同的章节规则。
+v3 任务 ZIP 允许部分单元含媒体、其他单元仅有文本。片段视频和映射成对、录制身份一致且归属有效。归属来自片段自己的对话 JSON 或所属章节的显式声明。浏览器与桌面导入遵循相同的章节规则。
+
+小游戏整段视频的 `localization-preview-video` 资产声明 `previewMode: "video-only"`。模块键为 `MiniGame.<moduleGuid>`，ID 为 `<模块键>:video`，路径为 `previews/<模块键>/video.mp4`，沿用 `recordingId`、`byteLength` 与 SHA-256。至少有一个对应模块的 `unity-minigame` 协议 1 任务，任务名须匹配 `MiniGame.<moduleGuid>.<tableGuid>`，两个 GUID 均为 32 位小写十六进制。同一模块的子表共用视频。小游戏任务可打开整段视频和使用播放器控件，视频没有对话节点或跳转映射。
 
 Unity 的独立 `mida-localization-preview-bundle` 视频 ZIP 不属于翻译任务包，本编辑器不通过它创建任务或补充媒体；要导入预览，请使用包含对话 JSON 的 v3 任务 ZIP。
 
 时间映射使用 `mida-localization-preview` v1；事件含包名、occurrence、frame 和 timeMs。包名按 UTF-8 字节词典序排序并去重，对紧凑 JSON 数组计算 SHA-256。完整有效包清单与实际录到的包清单分别保存，不把未覆盖分支当作版本落后。
 
-播放器可置于窗口右侧或底部；只有视频可用且包含目标对话包节点时显示「查看视频」。章节按上述明确来源事件提供目标选择，旧映射仍用于原片段播放。编辑器不录制或导出视频。
+播放器可置于窗口右侧或底部。片段的「查看视频」需要可用视频和目标对话包节点。章节按上述来源事件提供目标选择，旧映射仍用于原片段播放。小游戏按当前任务所属模块提供整段视频入口。
 
-新任务导入成功后，清除同项目同片段旧媒体；片段对话任务的新包不含视频时同样清理。章节附带的实际子片段媒体参与相同事务与清理；只导入章节文本不会清除未随包更新的子片段录像。取消或保存失败不清理旧媒体，其他片段不受影响。备份保留媒体引用而不复制视频，被清理的旧视频不能通过备份恢复。
+新任务导入成功后，清除同项目同片段旧媒体；片段对话任务的新包不含视频时同样清理。章节附带的实际子片段媒体参与相同事务与清理；只导入章节文本不会清除未随包更新的子片段录像。小游戏按模块替换当前语言空间的预览引用，收到纯数据任务时清除该模块的旧引用。各语言空间分别保存和清理。取消或保存失败保留旧媒体。备份保留媒体引用，无法恢复已清理的视频。
 
 ## 导入进度与取消
 

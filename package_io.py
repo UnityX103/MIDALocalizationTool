@@ -18,6 +18,9 @@ CHUNK_BYTES = 1024 * 1024
 MAX_INTEGER = 9007199254740991
 MEDIA_TYPES = {'localization-preview-video': ('video', 'video.mp4'),
                'localization-preview-map': ('map', 'dialogue-map.json')}
+VIDEO_ONLY = 'video-only'
+ASSET_GUID = re.compile('[0-9a-f]{32}')
+RECORDING_UUID = re.compile('[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}')
 UNIT_FIELDS = ('unitKind', 'chapterName')
 
 
@@ -73,10 +76,23 @@ def valid_hash(value):
     return isinstance(value, str) and re.fullmatch('[0-9a-f]{64}', value) is not None
 
 
-def allows_empty_translation(task, entry):
+def is_unity_minigame(task):
     return (task.get('sourceKind') == 'unity-minigame'
-            and type(task.get('assetProtocolVersion')) is int and task['assetProtocolVersion'] == 1
-            and entry.get('allowEmpty') is True)
+            and type(task.get('assetProtocolVersion')) is int and task['assetProtocolVersion'] == 1)
+
+
+def minigame_preview_part(task):
+    if not is_unity_minigame(task) or task.get('unitKind') == 'chapter':
+        return None
+    module, table = task.get('moduleGuid'), task.get('tableGuid')
+    if not all(isinstance(guid, str) and ASSET_GUID.fullmatch(guid) for guid in (module, table)):
+        return None
+    part = f'MiniGame.{module}'
+    return part if task.get('partName') == f'{part}.{table}' else None
+
+
+def allows_empty_translation(task, entry):
+    return is_unity_minigame(task) and entry.get('allowEmpty') is True
 
 
 def accepts_translation(task, entry, text):
@@ -90,12 +106,14 @@ def validate_ready_entry(task, entry):
         raise ValueError('仍有未完成或空译文：' + str(entry.get('key')))
 
 
-def validate_source_snapshots(entry):
+def validate_entry_snapshots(task, entry):
     for field in ('currentSource', 'localizationSourceAtExport', 'translationAtExport'):
         if not isinstance(entry.get(field), str):
             raise ValueError('来源快照必须是文本：' + field)
     if 'englishTranslationAtExport' in entry and not isinstance(entry['englishTranslationAtExport'], str):
         raise ValueError('旧英文快照 englishTranslationAtExport 必须是文本')
+    if 'draftTranslation' in entry and (not is_unity_minigame(task) or not isinstance(entry['draftTranslation'], str)):
+        raise ValueError('只有小游戏资产文本可以携带草稿译文，且草稿译文必须是文本')
 
 
 def valid_integer(value, minimum=0):
@@ -259,6 +277,8 @@ def validate_manifest(manifest):
         kind, part_name = asset.get('type'), asset.get('partName')
         dialogue_path = part_asset_path(part_name)
         if kind == 'localization-dialogues':
+            if 'previewMode' in asset:
+                raise ValueError('只有小游戏视频可以声明 previewMode')
             unit_metadata(asset)
             preview_part_names(asset)
             expected_path, expected_id = dialogue_path, part_name
@@ -266,12 +286,19 @@ def validate_manifest(manifest):
                 raise ValueError('同片段存在重复对话资产')
             dialogue_assets[part_name] = asset
         elif isinstance(kind, str) and kind in MEDIA_TYPES and manifest['formatVersion'] == 3:
-            if set(asset) != {'id', 'partName', 'type', 'path', 'sha256', 'byteLength', 'recordingId'}:
+            fields = {'id', 'partName', 'type', 'path', 'sha256', 'byteLength', 'recordingId'}
+            if 'previewMode' in asset:
+                if kind != 'localization-preview-video' or asset['previewMode'] != VIDEO_ONLY:
+                    raise ValueError('媒体资产 previewMode 无效')
+                fields.add('previewMode')
+            if set(asset) != fields:
                 raise ValueError('媒体资产字段缺失或包含未知字段')
             expected_path = media_asset_path(part_name, kind)
             expected_id = part_name + ':' + MEDIA_TYPES[kind][0]
             if not valid_text(asset['recordingId']) or not valid_integer(asset['byteLength'], 1):
                 raise ValueError('媒体长度或录制标识无效')
+            if asset.get('previewMode') == VIDEO_ONLY and not RECORDING_UUID.fullmatch(asset['recordingId']):
+                raise ValueError('小游戏视频录制标识无效')
             group = media_assets.setdefault(part_name, {})
             if kind in group:
                 raise ValueError('同片段只能包含一套预览媒体')
@@ -285,9 +312,15 @@ def validate_manifest(manifest):
     if not 0 < len(dialogue_assets) <= MAX_PARTS:
         raise ValueError('对话片段为空或超过 200 个')
     for asset in dialogue_assets.values():
-        if any(part not in media_assets for part in preview_part_names(asset)):
+        if any('localization-preview-map' not in media_assets.get(part, {}) for part in preview_part_names(asset)):
             raise ValueError('previewPartNames 只能声明本 ZIP 实际携带的配对媒体')
+    dialogue_paths = {part.casefold() for part in dialogue_assets}
     for part_name, group in media_assets.items():
+        video = group.get('localization-preview-video', {})
+        if video.get('previewMode') == VIDEO_ONLY:
+            if len(group) != 1 or part_name.casefold() in dialogue_paths:
+                raise ValueError('小游戏视频的模块标识与片段或配对媒体冲突')
+            continue
         validate_media_owner(None, part_name, dialogue_assets)
         if (set(group) != set(MEDIA_TYPES)
                 or len({asset['recordingId'] for asset in group.values()}) != 1):
@@ -403,6 +436,7 @@ def read_package(source, media_directory, progress=lambda fraction, phase: None)
         if text_total > MAX_EXPORT_BYTES:
             raise ValueError('ZIP 文本解压总大小超过 128 MiB')
         texts, tasks_by_part, previews = {}, {}, {}
+        minigame_parts = set()
         task_count, entry_count, delivery = 0, 0, None
         for part_name, asset in dialogue_assets.items():
             content, digest, _ = read_entry(archive, files[asset['path']], MAX_ENTRY_BYTES, progress=advance)
@@ -429,6 +463,9 @@ def read_package(source, media_directory, progress=lambda fraction, phase: None)
                         or not valid_text(task.get('language')) or task['language'] in languages):
                     raise ValueError('片段归属、语言任务无效或重复')
                 languages.add(task['language'])
+                module_part = minigame_preview_part(task)
+                if module_part and asset.get('unitKind') != 'chapter':
+                    minigame_parts.add(module_part)
                 entries = task.get('entries')
                 if not isinstance(entries, list) or not entries:
                     raise ValueError('片段任务没有词条')
@@ -439,7 +476,7 @@ def read_package(source, media_directory, progress=lambda fraction, phase: None)
                     if not isinstance(entry, dict) or not valid_text(entry.get('key')) or entry['key'] in keys:
                         raise ValueError('词条标识无效或重复')
                     keys.add(entry['key'])
-                    validate_source_snapshots(entry)
+                    validate_entry_snapshots(task, entry)
                     if data['deliveryState'] == 'ready':
                         validate_ready_entry(task, entry)
                 entry_count += len(entries)
@@ -448,11 +485,21 @@ def read_package(source, media_directory, progress=lambda fraction, phase: None)
             texts[asset['path']], tasks_by_part[part_name] = text, tasks
         validate_workload(manifest, [task for group in tasks_by_part.values() for task in group])
         for part_name, group in media_assets.items():
-            video, map_asset = group['localization-preview-video'], group['localization-preview-map']
+            video = group['localization-preview-video']
+            video_only = video.get('previewMode') == VIDEO_ONLY
+            if video_only and part_name not in minigame_parts:
+                raise ValueError('小游戏视频缺少对应的模块任务：' + part_name)
+            if not video_only and part_name in minigame_parts:
+                raise ValueError('配对媒体与小游戏视频模块标识冲突：' + part_name)
             media_id = uuid4().hex
             _, digest, _ = read_entry(archive, files[video['path']], MAX_VIDEO_BYTES, media_directory / (media_id + '.mp4'), progress=advance)
             if digest != video['sha256']:
                 raise ValueError('视频哈希校验失败：' + part_name)
+            reference = {'recordingId': video['recordingId'], 'mediaId': media_id}
+            if video_only:
+                previews[part_name] = dict(reference, mode=VIDEO_ONLY, videoSha256=digest)
+                continue
+            map_asset = group['localization-preview-map']
             content, digest, _ = read_entry(archive, files[map_asset['path']], MAX_ENTRY_BYTES, progress=advance)
             if digest != map_asset['sha256']:
                 raise ValueError('映射哈希校验失败：' + part_name)
@@ -464,9 +511,9 @@ def read_package(source, media_directory, progress=lambda fraction, phase: None)
             validate_map(mapping, manifest['projectId'], part_name, video['recordingId'], video['sha256'], packages)
             validate_media_owner(mapping, part_name, dialogue_assets)
             (media_directory / (media_id + '.json')).write_bytes(content)
-            previews[part_name] = {'recordingId': video['recordingId'], 'map': mapping, 'mediaId': media_id}
+            previews[part_name] = dict(reference, map=mapping)
         progress(1, '校验完成')
-        return {'manifest': manifest, 'assets': texts, 'previews': previews}
+        return {'manifest': manifest, 'assets': texts, 'previews': previews, 'minigameParts': sorted(minigame_parts)}
 
 
 def write_package(output, document):
@@ -477,7 +524,7 @@ def write_package(output, document):
     groups = {}
     for task in document['tasks']:
         for entry in task['entries']:
-            validate_source_snapshots(entry)
+            validate_entry_snapshots(task, entry)
             if document.get('deliveryState') == 'ready':
                 validate_ready_entry(task, entry)
         groups.setdefault(task['partName'], []).append(task)

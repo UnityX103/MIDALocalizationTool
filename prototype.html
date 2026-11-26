@@ -8,6 +8,10 @@
 <link rel="icon" type="image/svg+xml" href="app-icon.svg">
 <style>
 #mida-loc-app .rail svg{display:block;width:18px;height:18px;flex-shrink:0}
+#mida-loc-app .minigame-task-group{margin:4px 0;border:1px solid var(--loc-line);border-radius:6px;min-width:0}
+#mida-loc-app .minigame-task-group>summary{cursor:pointer;padding:8px 10px;font-weight:600;overflow-wrap:anywhere}
+#mida-loc-app .minigame-task-group>.taskrow{margin-left:12px}
+#mida-loc-app .dialogue-reference-image{max-width:100%;height:auto;display:block;margin:auto}
 body{margin:0;padding:16px;background:#202427}
 #mida-loc-app{--loc-bg:#202427;--loc-pane:#272c30;--loc-panel:#2d3338;--loc-line:#41484e;--loc-text:#edf0f3;--loc-muted:#adb6bf;--loc-blue:#9dcaff;--loc-red:#ffb4b4;--loc-green:#9ee2c0;font:13px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--loc-text);background:var(--loc-bg);border:1px solid var(--loc-line);border-radius:12px;overflow:hidden;color-scheme:dark;position:relative;--loc-gap:20px}
 #mida-loc-app *{box-sizing:border-box}#mida-loc-app button,#mida-loc-app input,#mida-loc-app select,#mida-loc-app textarea{font:inherit;color:inherit}#mida-loc-app button{cursor:pointer;border:1px solid var(--loc-line);background:var(--loc-panel);border-radius:6px;padding:6px 11px;white-space:nowrap}#mida-loc-app button:hover{border-color:#8995a1}#mida-loc-app button:disabled{opacity:.4;cursor:default}#mida-loc-app button:focus-visible,#mida-loc-app input:focus-visible,#mida-loc-app textarea:focus-visible,#mida-loc-app select:focus-visible{outline:2px solid var(--loc-blue);outline-offset:2px}#mida-loc-app button.primary{background:#c0dcff;color:#152c42;border-color:#c0dcff;font-weight:600}#mida-loc-app button.flat{background:transparent;border-color:transparent}#mida-loc-app input,#mida-loc-app select,#mida-loc-app textarea{background:var(--loc-bg);border:1px solid var(--loc-line);border-radius:6px;padding:8px 10px}#mida-loc-app textarea{width:100%;resize:vertical;min-height:95px;line-height:1.7}#mida-loc-app input[type=checkbox]{accent-color:var(--loc-blue);width:16px;height:16px;flex-shrink:0;padding:0;cursor:pointer}#mida-loc-app .muted{color:var(--loc-muted)}#mida-loc-app .tiny{font-size:11px}#mida-loc-app .mono{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:11px}#mida-loc-app .appbar{min-height:43px;padding:8px 16px;border-bottom:1px solid var(--loc-line);display:flex;align-items:center;justify-content:space-between;gap:14px;background:var(--loc-pane)}#mida-loc-app .wordmark{font-size:12px;font-weight:700;letter-spacing:1.2px}#mida-loc-app .platforms{font-size:11px;color:var(--loc-muted)}#mida-loc-app .shell{display:flex;height:690px;min-height:510px}#mida-loc-app .rail{width:66px;background:var(--loc-pane);border-right:1px solid var(--loc-line);display:flex;flex-direction:column;gap:10px;padding:16px 5px;flex-shrink:0}#mida-loc-app .rail button{border:0;padding:9px 1px;border-radius:6px;background:transparent;font-size:11px;display:flex;gap:4px;align-items:center;flex-direction:column;color:var(--loc-muted)}#mida-loc-app .rail button.active{background:var(--loc-bg);color:var(--loc-blue)}#mida-loc-app .rail i{display:block;width:18px;height:18px}#mida-loc-app .rail .spacer{flex:1}#mida-loc-app .taskpane{width:225px;flex-shrink:0;background:var(--loc-pane);display:flex;flex-direction:column;border-right:1px solid var(--loc-line)}#mida-loc-app .taskpane.collapsed{display:none}#mida-loc-app .taskhead{padding:19px 16px 14px}#mida-loc-app h2,#mida-loc-app h3,#mida-loc-app p{margin:0}#mida-loc-app .taskhead h3{font-size:14px;margin-bottom:5px}#mida-loc-app .tasklist{overflow-y:auto;flex:1;padding:4px 0 10px 10px}#mida-loc-app .taskrow{display:flex;align-items:flex-start;gap:7px;padding:10px 10px 10px 5px;border-radius:7px 0 0 7px;margin-bottom:5px;border:1px solid transparent}#mida-loc-app .taskrow.active{background:var(--loc-bg);border-color:var(--loc-line);border-right-color:var(--loc-bg)}#mida-loc-app .taskrow button{padding:0;border:0;background:none;text-align:left;white-space:normal;flex:1;min-width:0}#mida-loc-app .taskname{font-size:12px;overflow-wrap:anywhere;margin-bottom:5px}#mida-loc-app .taskmeta{display:flex;justify-content:space-between;color:var(--loc-muted);font-size:11px}#mida-loc-app .taskfoot{padding:12px;border-top:1px solid var(--loc-line);font-size:11px;color:var(--loc-muted)}#mida-loc-app .editor{flex:1;min-width:0;display:flex;flex-direction:column}#mida-loc-app .editorhead{padding:19px 22px 14px;display:flex;align-items:flex-start;gap:12px;justify-content:space-between;flex-wrap:wrap}#mida-loc-app .editorhead h2{font-size:21px;letter-spacing:-.5px;font-weight:650}#mida-loc-app .headline{display:flex;align-items:center;gap:10px}#mida-loc-app .editorhead .muted{margin-top:5px}#mida-loc-app .badge{font-size:11px;border-radius:4px;padding:2px 7px;border:1px solid var(--loc-line);display:inline-block;white-space:nowrap}#mida-loc-app .pending{color:var(--loc-red)}#mida-loc-app .confirmed{color:var(--loc-green)}#mida-loc-app .toolbar{padding:0 22px 14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}#mida-loc-app .toolbar input{min-width:140px;flex:1}#mida-loc-app .toolbar select{max-width:150px}#mida-loc-app .sentences{overflow:auto;flex:1;min-height:0;padding:0 22px 16px;scroll-behavior:smooth}#mida-loc-app .sentence{border:1px solid var(--loc-line);border-radius:8px;background:var(--loc-pane);margin-bottom:14px;overflow:hidden}#mida-loc-app .entryhead{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--loc-line);flex-wrap:wrap}#mida-loc-app .entryhead .number{font-variant-numeric:tabular-nums;color:var(--loc-muted)}#mida-loc-app .entryhead .tag{margin-left:auto;font-size:11px}#mida-loc-app .columns{display:grid;grid-template-columns:1fr 1fr;gap:var(--loc-gap);padding:16px}#mida-loc-app .columns>div{min-width:0}#mida-loc-app .label{font-size:11px;color:var(--loc-muted);margin-bottom:6px;display:block}#mida-loc-app .source{font-size:14px;line-height:1.85;white-space:pre-wrap;overflow-wrap:anywhere}#mida-loc-app .oldsource{margin-top:16px;padding-left:10px;border-left:2px solid var(--loc-line)}#mida-loc-app .oldsource .source{font-size:12px}#mida-loc-app .issue{margin-top:12px;font-size:11px;color:var(--loc-red)}#mida-loc-app details{margin-top:8px;color:var(--loc-muted);font-size:11px}#mida-loc-app summary{cursor:pointer}#mida-loc-app details p{white-space:pre-wrap;margin:6px 0}#mida-loc-app .entryactions{display:flex;gap:7px;justify-content:flex-end;padding:0 16px 13px;align-items:center}#mida-loc-app .entryactions .reason{margin-right:auto;font-size:11px;color:var(--loc-red)}#mida-loc-app .footer{padding:11px 22px;border-top:1px solid var(--loc-line);display:flex;align-items:center;gap:15px;flex-wrap:wrap;background:var(--loc-pane)}#mida-loc-app .progress{flex:1;min-width:120px}#mida-loc-app .track{height:4px;border-radius:5px;background:var(--loc-line);margin-top:5px}#mida-loc-app .track>div{height:100%;background:var(--loc-green);border-radius:5px;transition:width .15s}#mida-loc-app .statusbar{font-size:11px;color:var(--loc-muted);display:flex;justify-content:space-between;padding:6px 14px;border-top:1px solid var(--loc-line);gap:12px}#mida-loc-app .notice{padding:9px 22px;color:var(--loc-red);border-top:1px solid var(--loc-line)}#mida-loc-app .notice:empty{display:none}#mida-loc-app .empty{padding:70px 25px;text-align:center;color:var(--loc-muted)}#mida-loc-app .overlay{position:absolute;inset:0;background:#0008;display:grid;place-items:center;padding:20px;z-index:5}#mida-loc-app [hidden]{display:none!important}#mida-loc-app .dialog{background:var(--loc-pane);border:1px solid var(--loc-line);border-radius:10px;max-width:720px;width:100%;max-height:95%;padding:22px;overflow:auto;box-shadow:0 15px 50px #0007}#mida-loc-app .dialoghead{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}#mida-loc-app .dialog h3{font-size:18px}#mida-loc-app .dialog textarea{height:330px;font-size:11px;font-family:ui-monospace,monospace;white-space:pre;resize:vertical}#mida-loc-app .dialogline{padding:13px 0;border-bottom:1px solid var(--loc-line);display:flex;align-items:center;gap:15px;justify-content:space-between}#mida-loc-app .dialogbottom{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:14px}#mida-loc-app .helper{font-size:12px;color:var(--loc-muted);margin:10px 0}#mida-loc-app .jsonactions{display:flex;gap:8px;flex-wrap:wrap}#mida-loc-app .stacked .columns{grid-template-columns:1fr}#mida-loc-app .checklabel{display:flex;align-items:center;gap:7px}
@@ -116,6 +120,12 @@ body{padding:12px}
 #mida-loc-app .feedback-previews img{max-width:180px;max-height:140px;object-fit:contain}
 #mida-loc-app .feedback-form pre{max-height:280px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
 #mida-loc-app .feedback-form a{color:#9ddcff;overflow-wrap:anywhere}
+#mida-loc-app .task-choice{flex:1;min-width:0}
+#mida-loc-app .task-choice>button{display:block;width:100%}
+#mida-loc-app .task-note{margin-inline-start:6px;color:var(--loc-blue);font-size:11px;white-space:pre-wrap;overflow-wrap:anywhere}
+#mida-loc-app .source-draft{margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--loc-line)}
+#mida-loc-app .source-draft .label{color:#f1ce84}
+#mida-loc-app .source-draft .translation-row{flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -139,7 +149,7 @@ body{padding:12px}
     </aside>
     <main class="editor" aria-label="逐句编辑器">
       <div class="editorhead"><div><div class="headline"><button class="flat" id="loc-collapse" aria-label="收起任务菜单">☰</button><h2 id="loc-title">尚未导入本地化数据</h2><span class="badge" id="loc-task-version" hidden></span></div><div class="muted" id="loc-count"></div></div></div>
-      <div class="toolbar"><input id="loc-search" type="search" placeholder="搜索 key、发言人、原文或译文" aria-label="搜索对话" disabled><select id="loc-filter" aria-label="复核状态" disabled><option value="all">全部对话</option><option value="pending">只看待处理</option><option value="confirmed">已确认</option><option value="imported">待校验</option></select><span class="badge muted" id="loc-snapshot" hidden></span></div>
+      <div class="toolbar"><input id="loc-search" type="search" placeholder="搜索 key、发言人、原文或译文" aria-label="搜索对话" disabled><select id="loc-filter" aria-label="复核状态" disabled><option value="all">全部对话</option><option value="pending">只看待处理</option><option value="confirmed">已确认</option><option value="imported">待校验</option></select><span class="badge muted" id="loc-snapshot" hidden></span><button id="loc-apply-drafts" title="确认并应用当前小游戏表内所有可用草稿" hidden>一键应用草稿</button><button id="loc-minigame-video" aria-controls="loc-preview" aria-expanded="false" hidden>预览视频</button></div>
       <section class="sentences" id="loc-sentences" aria-label="对话列表"></section>
       <div class="notice" id="loc-notice" role="status"></div>
       <footer class="footer"><div class="progress"><div class="tiny" id="loc-progress-text"></div><div class="track"><div id="loc-progress-bar"></div></div></div><button id="loc-next" disabled>下一处待处理 ↓</button><button id="loc-save" disabled>保存</button><button id="loc-excel-export" title="将勾选片段的全部原文和当前译文导出到一个 Excel 工作簿" disabled>导出 Excel</button><button class="primary" id="loc-export" title="导出交付 ZIP" disabled>导出</button></footer>
@@ -184,12 +194,23 @@ function previousGlobalPart(task,entry){
  return targets&&Object.hasOwn(targets,entry.key)&&targets[entry.key]===task.partName&&isSplitGlobal(task)?legacyGlobalPart:null;
 }
 function getPackageName(key){const separator=key.lastIndexOf('_');return separator>0?key.slice(0,separator):key;}
+const minigameTaskName=/^(MiniGame\.([0-9a-f]{32}))\.([0-9a-f]{32})$/;
+function isMinigameTask(task){return task?.sourceKind==='unity-minigame'&&task.assetProtocolVersion===1;}
+function minigamePreviewKey(task){
+ if(!isMinigameTask(task)||task.unitKind==='chapter')return null;
+ const match=minigameTaskName.exec(task.partName);
+ return match&&match[2]===task.moduleGuid&&match[3]===task.tableGuid?match[1]:null;
+}
+function minigameTableLabel(task){
+ return (typeof task.tableDisplayName==='string'&&task.tableDisplayName.trim())||
+  (typeof task.tableId==='string'&&task.tableId.trim())||task.partName;
+}
 function taskDisplayName(task){
  if(task.unitKind==='chapter')return '章节 · '+task.partName;
- if(task.sourceKind!=='unity-minigame'||task.assetProtocolVersion!==1)return task.partName;
+ if(!isMinigameTask(task))return task.partName;
  const module=typeof task.moduleId==='string'?task.moduleId.trim():'';
- const table=typeof task.tableDisplayName==='string'&&task.tableDisplayName.trim()?task.tableDisplayName.trim():typeof task.tableId==='string'?task.tableId.trim():'';
- return module&&table?module+' / '+table:task.partName;
+ const table=minigameTableLabel(task);
+ return module&&table!==task.partName?module+' / '+table:task.partName;
 }
 let currentProjectId=null;
 let currentManifest=null;
@@ -209,6 +230,46 @@ const importedTranslations=new Map();
 let jsonBusy=false;
 function importedFor(task,entry){const candidate=importedTranslations.get(LocalizationTranslationJson.key(task,entry));return LocalizationTranslationJson.available(candidate,task,entry)?candidate:null;}
 function importedCount(task){return task.entries.filter(entry=>importedFor(task,entry)).length;}
+function sourceDraftFor(task,entry){
+ return isMinigameTask(task)&&LocalizationWorkspaceStore.hasText(entry.draftTranslation)?entry.draftTranslation:null;
+}
+function formatArgumentIndexes(text){
+ const indexes=new Set(),argument=/\{([0-9]+) *(?:, *-?([0-9]+) *)?(?=[:}])/y;
+ // Match the Unity importer's index set and Mono's escaped composite-format braces.
+ for(let index=0;index<text.length;index++){
+  const brace=text[index];
+  if(brace!=='{'&&brace!=='}')continue;
+  if(text[index+1]===brace){index++;continue;}
+  if(brace==='}')return null;
+  argument.lastIndex=index;
+  const match=argument.exec(text);
+  if(!match)return null;
+  const position=Number(match[1]),width=Number(match[2]||0);
+  if(position>=1024||width>=10000000)return null;
+  indexes.add(position);
+  index=argument.lastIndex;
+  if(text[index]===':'){
+   for(index++;index<text.length;index++){
+    const token=text[index];
+    if(token!=='{'&&token!=='}')continue;
+    if(text[index+1]===token){index++;continue;}
+    if(token==='{')return null;
+    break;
+   }
+  }
+  if(text[index]!=='}')return null;
+ }
+ return indexes;
+}
+function draftMatchesFormat(entry){
+ const source=formatArgumentIndexes(entry.currentSource),draft=formatArgumentIndexes(entry.draftTranslation);
+ return Boolean(source&&draft&&source.size===draft.size&&[...source].every(index=>draft.has(index)));
+}
+function canApplySourceDraft(task,entry,replaceStale=false){
+ if(!sourceDraftFor(task,entry)||entry.review.state!=='pending'||entry.translation!==entry.translationAtExport||editingEntries.has(entry)||importedFor(task,entry))return false;
+ if(LocalizationWorkspaceStore.hasText(entry.translation)&&(!replaceStale||!entry.issuesAtExport.includes('source_changed')))return false;
+ return draftMatchesFormat(entry);
+}
 function pruneImportedTranslations(){const kept=LocalizationTranslationJson.prune([...importedTranslations.values()],tasks);importedTranslations.clear();for(const candidate of kept)importedTranslations.set(LocalizationTranslationJson.key(candidate,candidate),candidate);}
 function touchEditingEntry(entry){const draft=editingEntries.get(entry);if(draft){editingEntries.delete(entry);editingEntries.set(entry,draft);}}
 let workspaceStore=new LocalizationWorkspaceStore();
@@ -318,7 +379,13 @@ function renderSaveState(){
 }
 function changeSaved(){if(clearingCache||historyView||historyBusy||!tasks.length)return;state.modified=true;editRevision++;renderSaveState();}
 const previewPlayer=new LocalizationPreviewPlayer(find('#loc-preview'),{
- context:()=>({projectId:currentProjectId,task:tasks[state.active],previews,preview:previews[tasks[state.active]?.partName]}),
+ context:()=>{
+  const task=tasks[state.active],partName=minigamePreviewKey(task)||task?.partName;
+  const reference=previews[partName];
+  const preview=isMinigameTask(task)&&reference?.mode!=='video-only'?null:reference;
+  return {projectId:currentProjectId,task,previews,partName,preview};
+ },
+ taskLabel:taskDisplayName,
  partLabel:partName=>workspaceStore.tutorial?({'TutorialCameraA':'教程镜头A','TutorialCameraB':'教程镜头B'}[partName]||partName):partName,
  resolve:(projectId,partName,reference)=>workspaceStore.tutorial?Promise.resolve(MidaTutorial.media(reference)):nativeApp?invokeNative('get_preview_media',{projectId,partName,recordingId:reference.recordingId,mediaId:reference.mediaId,spaceId:workspaceStore.spaceId}):workspaceStore.mediaRequest('info',{projectId,partName,recordingId:reference.recordingId,mediaId:reference.mediaId}),
  onChange:()=>{renderPreviewLayout();if(storageReady&&!importInProgress)changeSaved();},
@@ -326,6 +393,10 @@ const previewPlayer=new LocalizationPreviewPlayer(find('#loc-preview'),{
 });
 function renderPreviewLayout(){
  const bottom=state.previewPlacement==='bottom';const expanded=previewPlayer.state.expanded;
+ const videoButton=find('#loc-minigame-video');
+ videoButton.hidden=previews[minigamePreviewKey(tasks[state.active])]?.mode!=='video-only';
+ videoButton.setAttribute('aria-expanded',String(!videoButton.hidden&&expanded));
+ videoButton.textContent=expanded?'收起视频':'预览视频';
  find('#loc-workspace-layout').classList.toggle('preview-bottom',bottom);
  find('#loc-preview').hidden=!tasks[state.active]||!expanded;
  const size=bottom?state.previewHeight:state.previewWidth;
@@ -378,12 +449,18 @@ function validateWorkspace(snapshot){
  for(const task of snapshot.tasks){
   requireValue(task&&typeof task.partName==='string'&&typeof task.language==='string'&&Array.isArray(task.entries)&&task.entries.length,'自动保存任务结构无效。');
   unitMetadata(task);
+  readTableNote(task);
+  if(task.dialogueReferenceImages!=null){
+   requireValue(isSplitGlobal(task),'只有全局对白任务可以携带逐句参考图片。');
+   validateDialogueReferenceImages(task.dialogueReferenceImages,new Set(task.entries.map(entry=>entry.key)));
+  }
   const identity=JSON.stringify([task.partName,task.language]);requireValue(!identities.has(identity),'自动保存任务重复。');identities.add(identity);
   count+=task.entries.length;requireValue(count<=100000,'自动保存词条超出上限。');const keys=new Set();
   for(const entry of task.entries){
    requireValue(entry&&typeof entry.key==='string'&&!keys.has(entry.key),'自动保存词条标识无效。');keys.add(entry.key);
    for(const field of ['translation','currentSource','localizationSourceAtExport','translationAtExport','speakerKey','speakerChineseName'])requireValue(typeof entry[field]==='string','自动保存词条文本无效。');
    LocalizationWorkspaceStore.readEnglishSnapshot(entry,task.language);
+   validateSourceDraft(task,entry);
    requireValue(entry.review&&['pending','confirmed'].includes(entry.review.state)&&Array.isArray(entry.issuesAtExport),'自动保存复核状态无效。');
   }
  }
@@ -400,7 +477,11 @@ function validateWorkspace(snapshot){
  if(splitTargets!=null)requireValue(typeof splitTargets==='object'&&!Array.isArray(splitTargets)&&Object.keys(splitTargets).length<=100000&&Object.values(splitTargets).every(partName=>typeof partName==='string'&&validUnitName(partName)),'自动保存的全局分表归属无效。');
  for(const field of ['previewWidth','previewHeight'])requireValue(snapshot.state[field]===undefined||(Number.isFinite(snapshot.state[field])&&snapshot.state[field]>=20&&snapshot.state[field]<=65),'自动保存视频大小无效。');
  requireValue(snapshot.previews===undefined||(snapshot.previews&&typeof snapshot.previews==='object'&&!Array.isArray(snapshot.previews)&&Object.keys(snapshot.previews).length<=1000),'自动保存媒体引用无效。');
- for(const [partName,preview] of Object.entries(snapshot.previews||{}))requireValue(snapshot.tasks.some(task=>ownsPreview(task,partName,preview))&&preview&&typeof preview.recordingId==='string'&&typeof preview.mediaId==='string'&&preview.map?.partName===partName&&preview.map.projectId===snapshot.currentProjectId&&Array.isArray(preview.map.events)&&preview.map.events.length<=100000,'自动保存视频映射无效。');
+ for(const [partName,preview] of Object.entries(snapshot.previews||{})){
+  requireValue(snapshot.tasks.some(task=>ownsPreview(task,partName,preview)),'自动保存视频没有对应任务。');
+  if(preview?.mode==='video-only')requireValue(validWholeVideoReference(preview)&&!snapshot.tasks.some(task=>task.partName===partName),'自动保存小游戏视频引用无效。');
+  else requireValue(preview&&typeof preview.recordingId==='string'&&typeof preview.mediaId==='string'&&preview.map?.partName===partName&&preview.map.projectId===snapshot.currentProjectId&&Array.isArray(preview.map.events)&&preview.map.events.length<=100000,'自动保存视频映射无效。');
+ }
 }
 function restoreWorkspace(snapshot){
  pendingTaskSaves.clear();candidateDirty.clear();entrySaveBatches.clear();
@@ -601,6 +682,11 @@ function updateSummary(){
  find('#loc-excel-export').disabled=!canUseTranslationJson()||![...state.selected].some(index=>tasks[index]?.entries.length);
  for(const selector of ['#loc-settings','#loc-app-update'])find(selector).disabled=Boolean(historyView)||historyBusy;
  find('#loc-task-version').hidden=!hasTask;find('#loc-snapshot').hidden=!hasTask;
+ const applyDrafts=find('#loc-apply-drafts');
+ const draftCount=isMinigameTask(task)?task.entries.filter(entry=>canApplySourceDraft(task,entry)).length:0;
+ applyDrafts.hidden=draftCount===0;
+ applyDrafts.disabled=!canUseTranslationJson();
+ applyDrafts.textContent='一键应用草稿（'+draftCount+'）';
  find('#loc-selection').textContent=`已选 ${state.selected.size} 个任务用于交付`;
  find('#loc-all').checked=hasTask&&state.selected.size===tasks.length;find('#loc-all').indeterminate=state.selected.size>0&&state.selected.size<tasks.length;
  if(!task){
@@ -617,16 +703,45 @@ function updateSummary(){
  find('#loc-next').disabled=remaining===0;
  updatePackageCounts();
 }
+const minigameGroupOpen=new Map();
 function renderTasks(){
  const filter=find('#loc-task-filter');filter.value=state.taskFilter;filter.disabled=!tasks.length;
  const list=find('#loc-tasks');list.replaceChildren();
  const visibleTasks=tasks.map((task,index)=>({task,index})).filter(({task})=>state.taskFilter==='imported'?importedCount(task)>0:state.taskFilter!=='pending'||pending(task)>0).sort((left,right)=>partNameOrder.compare(left.task.partName,right.task.partName)||left.index-right.index);
  if(tasks.length&&!visibleTasks.length){const empty=element('div','helper',state.taskFilter==='imported'?'没有待校验的译文。':'没有未修复的片段，所有片段均已确认。');empty.setAttribute('role','status');list.append(empty);}
+ const groups=new Map();
+ const activeGroup=minigamePreviewKey(tasks[state.active]);
  visibleTasks.forEach(({task,index})=>{
+  const moduleKey=minigamePreviewKey(task);
+  let parent=list;
+  if(moduleKey){
+   const groupKey=currentProjectId+'|'+moduleKey;
+   if(!groups.has(groupKey)){
+    const group=element('details','minigame-task-group');
+    const title=typeof task.moduleId==='string'&&task.moduleId.trim()||moduleKey;
+    const summary=element('summary','',title);
+    group.open=minigameGroupOpen.get(groupKey)??(moduleKey===activeGroup);
+    summary.addEventListener('click',()=>minigameGroupOpen.set(groupKey,!group.open));
+    group.append(summary);list.append(group);groups.set(groupKey,group);
+   }
+   parent=groups.get(groupKey);
+  }
   const row=element('div','taskrow'+(index===state.active?' active':''));const check=element('input');check.type='checkbox';check.checked=state.selected.has(index);check.setAttribute('aria-label','交付 '+taskDisplayName(task)+' / '+task.language);
   check.addEventListener('change',()=>{if(check.checked)state.selected.add(index);else state.selected.delete(index);updateSummary();changeSaved();});
-  const button=element('button');button.setAttribute('aria-pressed',String(index===state.active));button.append(element('div','taskname',taskDisplayName(task)));const meta=element('div','taskmeta');const imported=importedCount(task);meta.append(element('span','',task.language+' · v'+task.taskVersion+' · '+task.entries.length+' 条'),element('span',imported?'imported-status':pending(task)?'pending':'confirmed',imported?imported+' 待校验':pending(task)?pending(task)+' 待处理':'全部已确认'));button.append(meta);
-  button.addEventListener('click',()=>{state.active=index;state.cursor=-1;setNotice('');renderAll();changeSaved();find('#loc-sentences').scrollTop=0;});row.append(check,button);list.append(row);
+  const button=element('button');button.setAttribute('aria-pressed',String(index===state.active));
+  const title=element('div','taskname'),name=element('span','',moduleKey?minigameTableLabel(task):taskDisplayName(task));title.append(name);button.append(title);
+  const meta=element('div','taskmeta');const imported=importedCount(task);meta.append(element('span','',task.language+' · v'+task.taskVersion+' · '+task.entries.length+' 条'),element('span',imported?'imported-status':pending(task)?'pending':'confirmed',imported?imported+' 待校验':pending(task)?pending(task)+' 待处理':'全部已确认'));button.append(meta);
+  button.addEventListener('click',()=>{state.active=index;state.cursor=-1;setNotice('');renderAll();changeSaved();find('#loc-sentences').scrollTop=0;});
+  const choice=element('div','task-choice');
+  choice.append(button);
+  if(index===state.active&&task.tableNote?.trim()){
+   const note=element('span','task-note',task.tableNote);
+   name.id='loc-active-task-name';note.id='loc-task-note';
+   button.setAttribute('aria-labelledby',name.id);
+   button.setAttribute('aria-describedby',note.id);
+   title.append(note);
+  }
+  row.append(check,choice);parent.append(row);
  });
 }
 let entryPage=0,entryPageIdentity='',entryPageTarget=null,searchTimer=null;
@@ -635,7 +750,7 @@ function renderEntries(){
  if(!task){const empty=element('div','empty');empty.append(element('p','',workspaceStore.tutorial?'从教程面板开始练习':'将对话 ZIP 包拖入窗口'),element('p','helper',workspaceStore.tutorial?'使用专属教程包，真实 ZIP 请退出教程后导入。':'自动识别目标语言；首次导入新语言时自动创建对应空间。'));list.append(empty);return;}
  const pageIdentity=state.active+'|'+state.filter+'|'+state.search;if(pageIdentity!==entryPageIdentity){entryPage=0;entryPageIdentity=pageIdentity;}
  const search=state.search.toLocaleLowerCase(),matches=[];
- task.entries.forEach((entry,index)=>{const candidate=importedFor(task,entry);if(state.filter==='imported'?!candidate:!editingEntries.has(entry)&&state.filter!=='all'&&entry.review.state!==state.filter)return;if(search&&![entry.key,entry.speakerKey,entry.speakerChineseName,entry.currentSource,entry.translation,candidate?.editedTranslation??candidate?.translation??''].some(value=>value.toLocaleLowerCase().includes(search)))return;matches.push(index);});
+ task.entries.forEach((entry,index)=>{const candidate=importedFor(task,entry);if(state.filter==='imported'?!candidate:!editingEntries.has(entry)&&state.filter!=='all'&&entry.review.state!==state.filter)return;if(search&&![entry.key,entry.speakerKey,entry.speakerChineseName,entry.currentSource,entry.translation,sourceDraftFor(task,entry)??'',candidate?.editedTranslation??candidate?.translation??''].some(value=>value.toLocaleLowerCase().includes(search)))return;matches.push(index);});
  const pageSize=100,pages=Math.max(1,Math.ceil(matches.length/pageSize));if(entryPageTarget!==null){const offset=matches.indexOf(entryPageTarget);if(offset>=0)entryPage=Math.floor(offset/pageSize);entryPageTarget=null;}entryPage=Math.min(entryPage,pages-1);
  const navigation=()=>{const row=element('div','dialogline'),previous=element('button','','上一页'),next=element('button','','下一页'),label=element('span','','第 '+(entryPage+1)+' / '+pages+' 页 · 共 '+matches.length+' 句');previous.disabled=entryPage===0;next.disabled=entryPage===pages-1;previous.addEventListener('click',()=>{entryPage--;renderEntries();list.scrollTop=0;});next.addEventListener('click',()=>{entryPage++;renderEntries();list.scrollTop=0;});row.append(previous,label,next);return row;};if(pages>1)list.append(navigation());
  matches.slice(entryPage*pageSize,(entryPage+1)*pageSize).forEach(index=>{const entry=task.entries[index];
@@ -651,6 +766,8 @@ function renderEntries(){
    group.append(groupHeader,body);list.append(group);packageViews.set(packageName,{body,count,videoButton});
   }
   const card=element('article','sentence');card.id='loc-entry-'+index;
+  const images=Object.hasOwn(task.dialogueReferenceImages??{},entry.key)?task.dialogueReferenceImages[entry.key]:null;
+  const references=images?.length?dialogueReferenceButton(entry.key,images):null;
   if(!requiresWork(entry)&&!candidate){
    card.classList.add('compact-entry');card.tabIndex=-1;
    const source=(entry.speakerChineseName?entry.speakerChineseName+'：':'')+entry.currentSource;
@@ -660,19 +777,34 @@ function renderEntries(){
     if(historyView||historyBusy)return;
     state.cursor=index;editingEntries.set(entry,{text:entry.translation});changeSaved();renderEntries();updateSummary();renderTasks();
    });
-   row.append(text,edit);card.append(row);
+   row.append(text);if(references)row.append(references);row.append(edit);card.append(row);
    packageViews.get(packageName).body.append(card);return;
   }
   const header=element('header','entryhead');const tag=element('span','tag');
   header.append(element('strong','',entry.speakerChineseName),element('span','mono muted',entry.key),tag);
+  if(references)header.append(references);
   const columns=element('div','columns');const source=element('div');source.append(element('p','source',entry.currentSource));
   const oldChinese=entry.localizationSourceAtExport;
   if(oldChinese.trim()){const old=element('div','oldsource');old.append(element('div','label','旧本地化中文'),element('p','source',oldChinese));source.append(old);}
   const target=element('div');const targetRow=element('div','translation-row');const translationContent=element('div','translation-content');const edit=element('button','','编辑');edit.id='loc-edit-'+index;targetRow.append(translationContent,edit);
   target.append(targetRow);columns.append(source,target);
   const issue=element('div','entry-issue');
+  const sourceDraft=sourceDraftFor(task,entry);
+  let draftButton=null;
+  if(sourceDraft!==null){
+   const block=element('div','source-draft'),row=element('div','translation-row'),content=element('div','translation-content');
+   const valid=draftMatchesFormat(entry),replacesText=LocalizationWorkspaceStore.hasText(entry.translation);
+   content.append(element('p','translation-preview',sourceDraft));
+   draftButton=element('button','',replacesText?'用草稿替换旧译文':'应用草稿');
+   draftButton.title='采用这条草稿并确认为正式译文';
+   draftButton.addEventListener('click',()=>confirmSourceDrafts(task,entry));
+   row.append(content,draftButton);block.append(element('span','label','草稿'),row);
+   if(!valid)block.append(element('p','entry-issue','草稿的模板参数或花括号格式与原文不匹配。'));
+   target.prepend(block);
+  }
   const renderTarget=()=>{
    translationContent.replaceChildren();const draft=editingEntries.get(entry);const isPending=entry.review.state!=='confirmed';
+   if(draftButton)draftButton.hidden=Boolean(historyView||historyBusy)||!canApplySourceDraft(task,entry,true);
    tag.className='tag '+(candidate?'imported-status':draft?'muted':isPending?'pending':'confirmed');tag.textContent=candidate?'待校验':draft?'编辑中':isPending?'● 待处理':'✓ 已完成';
    issue.textContent=isPending?(entry.review.reason||entry.issuesAtExport.map(value=>issueNames[value]).join(' · ')||'需要编辑处理'):'';
    edit.textContent=draft?'确定':'编辑';edit.className=draft?'primary':'';edit.disabled=Boolean(historyView)||Boolean(draft&&!LocalizationWorkspaceStore.acceptsTranslation(task,entry,draft.text));edit.hidden=Boolean(historyView);
@@ -732,6 +864,28 @@ function moveToNextPending(openEditor=false){
 function renderAll(){root.classList.toggle('stacked',state.layout==='上下排列');find('#loc-taskpane').classList.toggle('collapsed',!state.menu);find('#loc-collapse').setAttribute('aria-label',state.menu?'收起任务菜单':'展开任务菜单');renderTasks();renderEntries();updateSummary();previewPlayer.refresh();}
 function closeDialog(){if(importInProgress){cancelActiveImport?.();return;}if(jsonBusy||clearingCache||historyBusy||(updateDialogActive&&(updateInfo?.mandatory||appUpdateInstalling)))return;updateDialogActive=false;find('#loc-close').hidden=false;MidaFeedback.close();const cleanup=dialogCleanup;dialogCleanup=null;if(cleanup)cleanup();find('#loc-overlay').hidden=true;if(restoreFocus&&restoreFocus.isConnected)restoreFocus.focus();}
 function openDialog(title){if(updateDialogActive&&(updateInfo?.mandatory||appUpdateInstalling))return element('div');closeDialog();restoreFocus=document.activeElement;find('#loc-dialog-title').textContent=title;const content=find('#loc-dialog-content');content.classList.remove('feedback-form');content.replaceChildren();find('#loc-overlay').hidden=false;find('#loc-close').focus();return content;}
+function dialogueReferenceButton(key,images){
+ const button=element('button','','参考图片（'+images.length+'）');
+ button.addEventListener('click',()=>{
+  const content=openDialog('参考图片 · '+key);
+  const urls=[];
+  dialogCleanup=()=>urls.forEach(url=>URL.revokeObjectURL(url));
+  for(const image of images){
+   const decoded=atob(image.data),bytes=new Uint8Array(decoded.length);
+   for(let index=0;index<bytes.length;index++)bytes[index]=decoded.charCodeAt(index);
+   const header=String.fromCharCode(...bytes.slice(0,12));
+   const type=header.startsWith('\x89PNG\r\n\x1a\n')?'image/png':
+    header.startsWith('\xff\xd8\xff')?'image/jpeg':/^GIF8[79]a/.test(header)?'image/gif':
+    header.startsWith('RIFF')&&header.slice(8)==='WEBP'?'image/webp':header.startsWith('BM')?'image/bmp':'';
+   const url=URL.createObjectURL(new Blob([bytes],{type:type||'application/octet-stream'}));urls.push(url);
+   const figure=element('figure'),download=element('a','',image.name);
+   download.href=url;download.download=image.name;
+   if(type){const preview=element('img','dialogue-reference-image');preview.alt=image.name;preview.src=url;figure.append(preview);}
+   figure.append(download);content.append(figure);
+  }
+ });
+ return button;
+}
 function canUseTranslationJson(){
  return storageReady&&tasks.length&&!jsonBusy&&!historyView&&!historyBusy&&!importInProgress&&!exporting&&!switchingSpace&&!clearingCache&&!appUpdateInstalling&&!updateDialogActive;
 }
@@ -892,23 +1046,61 @@ async function exportTranslationJson(includeTranslated=false,directory=null,mode
   }
  });
 }
-async function confirmImportedTranslation(task,entry){
- if(!canUseTranslationJson())return;
- const candidate=importedFor(task,entry);if(!candidate)return;
- const translation=candidate.editedTranslation??candidate.translation;
- if(!LocalizationWorkspaceStore.acceptsTranslation(task,entry,translation))return;
- const success=await runTranslationJson('确认待校验译文',async()=>{
-   await saveQueue.catch(()=>pendingTaskSaves.size?saveWorkspace():undefined);
-   requireValue(tasks.includes(task)&&task.entries.includes(entry)&&importedFor(task,entry)===candidate,'待校验译文已变化，请重新确认。');
+async function confirmTranslations(task,action,selectTranslations){
+ return runTranslationJson(action,async()=>{
+  await saveQueue.catch(()=>pendingTaskSaves.size?saveWorkspace():undefined);
+  const taskIndex=tasks.indexOf(task);
+  requireValue(taskIndex>=0,'当前任务已变化，请重新确认。');
+  const translations=selectTranslations();
+  requireValue(translations.length>0,'没有可确认的译文。');
+  const nextLedger={...workLedger,records:workLedger.records.slice()},savedEntries=[];
+  for(const {entry,translation} of translations){
    const savedEntry={...structuredClone(entry),translation,review:{state:'confirmed',reason:''}},draft=editingEntries.get(entry);
-   const added=LocalizationWorkload.confirmed(workLedger,task,savedEntry,draft?.before||{translation:entry.translation,state:entry.review.state},currentManifest,false,previousGlobalPart(task,entry));
-   const targetStore=workspaceStore,delta={id:workLedger.id,countingRule:LocalizationWorkload.rule,records:added?[added]:[]};
-   const operation=saveQueue.catch(()=>{}).then(()=>targetStore.saveEntry({partName:task.partName,language:task.language},tasks.indexOf(task),currentProjectId,savedEntry,entrySaveView(),delta));saveQueue=operation;
-   await operation;Object.assign(entry,savedEntry);if(added){workLedger.records.push(added);savedWorkIds.add(added.id);}editingEntries.delete(entry);candidateDirty.delete(candidate);importedTranslations.delete(LocalizationTranslationJson.key(task,entry));editRevision++;state.modified=Boolean(editingEntries.size||candidateDirty.size);state.cursor=task.entries.indexOf(entry);entryPageTarget=state.cursor;
-   setNotice('已采用并保存译文；'+(added?'新增 '+LocalizationWorkload.formatCount(added.chars)+' 词'+(LocalizationWorkload.formatCharacters(added.characterCounts)?'；'+LocalizationWorkload.formatCharacters(added.characterCounts):'')+'。':'未重复增加工作量。'));
+   LocalizationWorkload.confirmed(nextLedger,task,savedEntry,draft?.before||{translation:entry.translation,state:entry.review.state},currentManifest,true,previousGlobalPart(task,entry));
+   savedEntries.push(savedEntry);
+  }
+  const targetStore=workspaceStore,records=nextLedger.records.slice(workLedger.records.length);
+  const delta={id:workLedger.id,countingRule:LocalizationWorkload.rule,records};
+  const operation=saveQueue.catch(()=>{}).then(()=>targetStore.saveEntry({partName:task.partName,language:task.language},taskIndex,currentProjectId,savedEntries,entrySaveView(),delta));
+  saveQueue=operation;
+  const result=await operation;
+  workLedger=nextLedger;for(const record of records)savedWorkIds.add(record.id);
+  translations.forEach(({entry},index)=>{
+   const candidateKey=LocalizationTranslationJson.key(task,entry);
+   candidateDirty.delete(importedTranslations.get(candidateKey));
+   importedTranslations.delete(candidateKey);
+   editingEntries.delete(entry);
+   Object.assign(entry,savedEntries[index]);
+  });
+  editRevision++;state.modified=Boolean(editingEntries.size||candidateDirty.size);
+  if(translations.length===1){state.cursor=task.entries.indexOf(translations[0].entry);entryPageTarget=state.cursor;}
+  const added=records.reduce((sum,record)=>sum+record.chars,0),characters=LocalizationWorkload.formatCharacters(LocalizationWorkload.totalCharacters(records));
+  setNotice('已采用并保存 '+savedEntries.length+' 条译文；'+(records.length?'新增 '+LocalizationWorkload.formatCount(added)+' 词'+(characters?'；'+characters:'')+'。':'未重复增加工作量。')+(result.saveWarning?' '+result.saveWarning:''));
+ });
+}
+async function confirmImportedTranslation(task,entry){
+ const candidate=importedFor(task,entry);if(!candidate)return;
+ const success=await confirmTranslations(task,'确认待校验译文',()=>{
+  requireValue(task.entries.includes(entry)&&importedFor(task,entry)===candidate,'待校验译文已变化，请重新确认。');
+  const translation=candidate.editedTranslation??candidate.translation;
+  requireValue(LocalizationWorkspaceStore.acceptsTranslation(task,entry,translation),'候选译文没有填写。');
+  return [{entry,translation}];
  });
  if(success)focusImportedEntry();
 }
+async function confirmSourceDrafts(task,entry=null){
+ const success=await confirmTranslations(task,entry?'应用草稿':'一键应用草稿',()=>{
+  requireValue(!entry||task.entries.includes(entry),'草稿所属的词条已变化，请重新确认。');
+  const entries=entry?[entry]:task.entries;
+  return entries.filter(value=>canApplySourceDraft(task,value,Boolean(entry))).map(value=>({entry:value,translation:value.draftTranslation}));
+ });
+ if(success){
+  const control=entry?find('#loc-entry-'+state.cursor):null;
+  (control||find('#loc-filter')).focus({preventScroll:true});
+ }
+}
+find('#loc-apply-drafts').addEventListener('click',()=>{const task=tasks[state.active];if(task)confirmSourceDrafts(task);});
+find('#loc-minigame-video').addEventListener('click',()=>previewPlayer.toggleWholeVideo());
 find('#loc-json-export').addEventListener('click',openTranslationExport);
 find('#loc-json-import').addEventListener('click',openTranslationImport);
 async function exportExcel(){
@@ -935,7 +1127,10 @@ async function exportExcel(){
 find('#loc-excel-export').addEventListener('click',exportExcel);
 async function packet(mode){
  requireValue(tasks.length&&currentProjectId&&fileVersion&&state.selected.size,'请先导入 ZIP 并勾选交付任务。');
- const document={format:'mida-localization',formatVersion:1,projectId:currentProjectId,parentPackageId:currentPackageId,fileVersion:{...fileVersion,revision:Math.max(exportSequence,fileVersion.revision)},deliveryState:mode,tasks:[...state.selected].sort((left,right)=>left-right).map(index=>structuredClone(tasks[index]))};
+ const document={format:'mida-localization',formatVersion:1,projectId:currentProjectId,parentPackageId:currentPackageId,fileVersion:{...fileVersion,revision:Math.max(exportSequence,fileVersion.revision)},deliveryState:mode,tasks:[...state.selected].sort((left,right)=>left-right).map(index=>{
+  const {dialogueReferenceImages,...task}=tasks[index];
+  return structuredClone(task);
+ })};
  const data=await LocalizationWorkload.makePacket(workLedger,document);
  exportSequence=Math.max(exportSequence,data.fileVersion.revision);changeSaved();
  await saveWorkspace();
@@ -965,6 +1160,10 @@ async function planMerge(incoming,checkpoint){
  const previousMetadata=unitMetadata(previous),incomingMetadata=unitMetadata(incoming.task);
  requireValue(!previous.unitKind||!incoming.task.unitKind||previous.unitKind===incoming.task.unitKind,'同一任务的 unitKind 发生变化，不能自动合并。');
  const metadataUpdates={...previousMetadata,...incomingMetadata};
+ const note=readTableNote(incoming.task)??readTableNote(previous);
+ if(note!==undefined)metadataUpdates.tableNote=note;
+ const references=Object.hasOwn(incoming.task,'dialogueReferenceImages')?incoming.task.dialogueReferenceImages:previous.dialogueReferenceImages;
+ if(references!==undefined)metadataUpdates.dialogueReferenceImages=references;
  if(incoming.task.taskVersion<previous.taskVersion)throw new Error('这是旧版本 v'+incoming.task.taskVersion+'，不会覆盖当前 v'+previous.taskVersion+'。');
  if(incoming.task.taskVersion===previous.taskVersion){
   if(incoming.task.sourceHash!==previous.sourceHash||incoming.task.targetLocalizationHashAtExport!==previous.targetLocalizationHashAtExport)throw new Error('同一任务版本的内容标识不一致，未覆盖现有编辑。');
@@ -973,6 +1172,7 @@ async function planMerge(incoming,checkpoint){
   for(const [entryIndex,entry] of previous.entries.entries()){
    if(entryIndex%256===0)await checkpoint();
    const next=incomingByKey.get(entry.key);
+   if(next&&entry.draftTranslation!==next.draftTranslation)throw new Error('同一任务版本的草稿快照不一致，未覆盖现有编辑。');
    if(!next||Object.hasOwn(entry,'englishTranslationAtExport')||!Object.hasOwn(next,'englishTranslationAtExport'))continue;
    if(['currentSource','localizationSourceAtExport','translationAtExport'].some(field=>entry[field]!==next[field]))throw new Error('同一任务版本的来源快照不一致，未补充旧英文。');
    snapshotUpdates.push({key:entry.key,englishTranslationAtExport:next.englishTranslationAtExport});
@@ -1076,6 +1276,37 @@ function unitMetadata(value){
  requireValue(metadata.chapterName==null||(typeof metadata.chapterName==='string'&&(!metadata.chapterName.trim()||validUnitName(metadata.chapterName))),'chapterName 必须是有效章节名或空值。');
  return metadata;
 }
+function readTableNote(task){
+ if(!Object.hasOwn(task,'tableNote'))return undefined;
+ requireValue(typeof task.tableNote==='string'&&task.tableNote.length<=1000,'任务注释必须是 1000 字符以内的文本。');
+ return task.tableNote;
+}
+function validateDialogueReferenceImages(references,keys){
+ requireValue(references&&typeof references==='object'&&!Array.isArray(references),'对话参考图片必须按词条 key 保存。');
+ let total=0;
+ for(const [key,images] of Object.entries(references)){
+  requireValue(keys.has(key)&&Array.isArray(images)&&images.length>0,'参考图片缺少对应的对话词条。');
+  for(const image of images){
+   requireValue(typeof image?.name==='string'&&image.name.length>0&&image.name.length<=255&&
+    !/[\\/\u0000-\u001f]/.test(image.name)&&image.name!=='.'&&image.name!=='..'&&
+    typeof image.data==='string'&&image.data.length<=Math.ceil(8*1024*1024/3)*4,'参考图片文件名或大小无效。');
+   let bytes;try{bytes=atob(image.data).length;}catch{throw new Error('参考图片不是有效的 Base64 文件。');}
+   total+=bytes;
+   requireValue(bytes>0&&bytes<=8*1024*1024&&total<=32*1024*1024,'参考图片超过大小限制。');
+  }
+ }
+}
+function isGlobalReferenceOwner(unit){
+ return unit.partName?.startsWith('全局-')&&unit.partName.length>3&&isGlobalDialogue(unit);
+}
+function validateSourceDraft(task,entry){
+ if(Object.hasOwn(entry,'draftTranslation'))requireValue(isMinigameTask(task)&&typeof entry.draftTranslation==='string','词条 '+entry.key+' 的 draftTranslation 必须是小游戏草稿文本。');
+}
+const previewRecordingId=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
+function validWholeVideoReference(reference){
+ return reference?.mode==='video-only'&&typeof reference.recordingId==='string'&&previewRecordingId.test(reference.recordingId)&&
+  typeof reference.mediaId==='string'&&reference.mediaId.length>0&&validHash(reference.videoSha256)&&!Object.hasOwn(reference,'map');
+}
 function previewPartNames(asset){
  if(!Object.hasOwn(asset,'previewPartNames'))return [];
  const names=asset.previewPartNames;
@@ -1084,7 +1315,10 @@ function previewPartNames(asset){
  return names;
 }
 function referencesPart(unit,partName){return unit.unitKind==='chapter'?(unit.previewPartNames||[]).includes(partName):unit.partName===partName;}
-function ownsPreview(unit,partName,preview){return unit.unitKind==='chapter'?Boolean(unit.partName?.trim())&&preview?.map?.chapterName===unit.partName&&preview.map.events?.some(event=>event.sourceUnit===unit.partName):unit.partName===partName;}
+function ownsPreview(unit,partName,preview){
+ if(preview?.mode==='video-only')return minigamePreviewKey(unit)===partName;
+ return unit.unitKind==='chapter'?Boolean(unit.partName?.trim())&&preview?.map?.chapterName===unit.partName&&preview.map.events?.some(event=>event.sourceUnit===unit.partName):unit.partName===partName;
+}
 function validateManifest(value,checkCurrent=true,incoming=[]){
  requireValue(value&&value.format==='mida-localization-manifest','压缩包缺少有效的版本清单，请选择 Unity 导出的 ZIP。');
  requireValue([2,3].includes(value.formatVersion)&&validVersion(value.fileVersion),'需要逐片段文件的 v2 / v3 清单，请重新导出 ZIP。');
@@ -1105,6 +1339,7 @@ function validateManifest(value,checkCurrent=true,incoming=[]){
   requireValue(asset&&typeof asset.id==='string'&&asset.id&&!ids.has(asset.id),'资产 ID 缺失或重复。');ids.add(asset.id);
   requireValue(typeof asset.partName==='string'&&asset.partName,'资产缺少片段标识。');
   requireValue(validAssetPath(asset.path)&&!paths.has(asset.path.toLowerCase()),'资产路径无效或重复，禁止绝对路径及上级目录。');paths.add(asset.path.toLowerCase());
+  if(Object.hasOwn(asset,'previewMode'))requireValue(asset.type==='localization-preview-video'&&asset.previewMode==='video-only','预览类型仅支持小游戏整段视频。');
   if(asset.type==='localization-dialogues'){
    unitMetadata(asset);previewPartNames(asset);
    requireValue(asset.id===asset.partName&&asset.path==='parts/'+asset.partName+'.json'&&!parts.has(asset.partName),'每个片段必须对应独立的 JSON 文件。');parts.add(asset.partName);
@@ -1118,13 +1353,32 @@ function validateManifest(value,checkCurrent=true,incoming=[]){
  }
  requireValue(parts.size>0&&parts.size<=200,'本次导入片段数必须为 1 至 200。');
  const units=value.assets.filter(asset=>asset.type==='localization-dialogues');
- for(const unit of units)requireValue(previewPartNames(unit).every(part=>media.has(part)),'previewPartNames 只能声明本 ZIP 实际携带的配对媒体。');
- for(const [partName,pair] of media)requireValue(!units.some(unit=>unit.partName===partName&&unit.unitKind==='chapter')&&units.some(unit=>referencesPart(unit,partName))&&pair.length===2&&pair[0].recordingId===pair[1].recordingId,'视频与映射必须成对、属于同一录制，并由实际片段或章节声明。');
+ for(const unit of units)requireValue(previewPartNames(unit).every(part=>media.get(part)?.length===2),'previewPartNames 只能声明本 ZIP 实际携带的配对媒体。');
+ for(const [partName,assets] of media){
+  const wholeVideo=assets.find(asset=>asset.previewMode==='video-only');
+  if(wholeVideo){
+   const collides=units.some(unit=>unit.partName.toLowerCase()===partName.toLowerCase()||referencesPart(unit,partName));
+   requireValue(assets.length===1&&previewRecordingId.test(wholeVideo.recordingId)&&!collides&&
+    units.some(unit=>unit.unitKind!=='chapter'&&minigameTaskName.exec(unit.partName)?.[1]===partName),'小游戏整段视频必须由所属模块的任务声明，不得附加对话映射。');
+   continue;
+  }
+  requireValue(!units.some(unit=>unit.partName===partName&&unit.unitKind==='chapter')&&units.some(unit=>referencesPart(unit,partName))&&assets.length===2&&assets[0].recordingId===assets[1].recordingId,'视频与映射必须成对、属于同一录制，并由实际片段或章节声明。');
+ }
  return value;
 }
-function validatePreviewReferences(result,manifest){
+function validatePreviewReferences(result,manifest,incomingTasks){
  const references=Object.create(null);const incoming=result.previews||{};
- for(const asset of manifest.assets.filter(item=>item.type==='localization-preview-map')){
+ const minigameParts=new Set(incomingTasks.map(minigamePreviewKey).filter(Boolean));
+ for(const asset of manifest.assets){
+  if(asset.previewMode==='video-only'){
+   const reference=incoming[asset.partName];
+   requireValue(validWholeVideoReference(reference)&&reference.recordingId===asset.recordingId&&reference.videoSha256===asset.sha256&&
+    minigameParts.has(asset.partName),'小游戏视频未通过本机校验，或 ZIP 中没有对应模块任务。');
+   references[asset.partName]=structuredClone(reference);
+   continue;
+  }
+  if(asset.type!=='localization-preview-map')continue;
+  requireValue(!minigameParts.has(asset.partName),'配对媒体与小游戏视频模块标识冲突。');
   const reference=incoming[asset.partName];const map=reference?.map;
   requireValue(reference&&typeof reference.mediaId==='string'&&reference.mediaId&&reference.recordingId===asset.recordingId&&map?.format==='mida-localization-preview'&&map.formatVersion===1&&map.partName===asset.partName&&map.projectId===manifest.projectId&&map.recordingId===asset.recordingId,'预览视频与映射未通过本机校验。');
   requireValue(Array.isArray(map.events)&&map.events.length<=100000&&Array.isArray(map.packageNames)&&Number.isSafeInteger(map.durationMs)&&map.durationMs>0,'视频时长或对话映射无效。');
@@ -1148,7 +1402,9 @@ async function validateDialogueData(data,manifest,taskKeys,asset,checkpoint){
   requireValue(task.partName===asset.partName,'片段文件包含其他片段的任务：'+asset.path);
   for(const [field,value] of Object.entries(unitMetadata(task)))requireValue((metadata[field]||'')===(value||''),'任务与清单的本地化单元元数据不一致。');
   delete task.previewPartNames;
+  delete task.dialogueReferenceImages;
   Object.assign(task,metadata);
+  readTableNote(task);
   const identity=JSON.stringify([task.partName,task.language]);requireValue(!taskKeys.has(identity),'出现重复片段语言任务。');taskKeys.add(identity);
   requireValue(Number.isSafeInteger(task.taskVersion)&&task.taskVersion>0&&validHash(task.sourceHash)&&(validHash(task.targetLocalizationHashAtExport)||task.targetLocalizationHashAtExport===null),'任务版本或来源哈希无效。');
   requireValue(['latest','outdated','unsupported'].includes(task.versionStatusAtExport)&&typeof task.reviewAllRequired==='boolean','任务版本状态无效。');
@@ -1159,12 +1415,18 @@ async function validateDialogueData(data,manifest,taskKeys,asset,checkpoint){
    requireValue(entry&&typeof entry.key==='string'&&entry.key&&!keys.has(entry.key),'词条 key 缺失或重复。');keys.add(entry.key);
    for(const field of ['speakerKey','speakerChineseName','currentSource','localizationSourceAtExport','translationAtExport','translation'])requireValue(typeof entry[field]==='string','词条 '+entry.key+' 的 '+field+' 不是文本。');
    LocalizationWorkspaceStore.readEnglishSnapshot(entry,task.language);
+   validateSourceDraft(task,entry);
    requireValue(Number.isSafeInteger(entry.order)&&entry.order>=0&&entry.dialoguePackage===getPackageName(entry.key),'词条顺序或对话包标识无效。');
    requireValue(Array.isArray(entry.issuesAtExport)&&entry.issuesAtExport.every(issue=>typeof issue==='string')&&entry.review&&['pending','confirmed'].includes(entry.review.state),'词条复核状态无效。');
    requireValue(entry.review.reason===undefined||typeof entry.review.reason==='string','词条原因必须是文本。');
    if(!LocalizationWorkspaceStore.acceptsTranslation(task,entry)||(!legacyDelivery&&(task.reviewAllRequired||entry.issuesAtExport.length)))entry.review={state:'pending',reason:entry.review.reason||'需要编辑后确定'};
   }
   requireValue(task.targetLocalizationHashAtExport!==null||(task.versionStatusAtExport==='unsupported'&&task.reviewAllRequired&&task.entries.every(entry=>entry.issuesAtExport.includes('missing_localization_file')||entry.issuesAtExport.includes('missing_language_column'))),'译文哈希缺失但没有对应的目标文件或语言列缺失标记。');
+  if(Object.hasOwn(data,'dialogueReferenceImages')){
+   requireValue(isSplitGlobal(task)&&!data.parentPackageId,'只有全局对白来源包能提供逐句参考图片。');
+   validateDialogueReferenceImages(data.dialogueReferenceImages,keys);
+   task.dialogueReferenceImages=data.dialogueReferenceImages;
+  }else if(isSplitGlobal(task)&&!data.parentPackageId)task.dialogueReferenceImages=null;
  }
  return data.tasks;
 }
@@ -1230,7 +1492,7 @@ function showVersionImport(initialFile){
    const plan=plans[index],task=loaded[index];const text=plan.unchanged?'版本相同，保留已有编辑'+(plan.snapshotUpdates.length?' · 补充 '+plan.snapshotUpdates.length+' 条旧英文快照':''):`复用 ${plan.stats.reused} · 变化 ${plan.stats.changed} · 新增 ${plan.stats.added} · 移出 ${plan.stats.removed} · 冲突 ${plan.stats.conflicts}`;
    preview.append(element('p','helper',taskDisplayName(task)+' / '+languageLabel(task.language)+'：'+text));
   }
-  preview.append(element('p','helper','全部文件校验通过。'+(tasks.length?'导入前备份译文。':'当前为空白，跳过导入前备份，导入成功后建立首份备份。')+'导入成功后删除同片段所有旧视频；新包未附视频时也会清理该片段的旧视频。其他片段不受影响，旧备份不能恢复已清理的视频。'));
+  preview.append(element('p','helper','全部文件校验通过。'+(tasks.length?'导入前备份译文。':'当前为空白，跳过导入前备份，导入成功后建立首份备份。')+'导入成功后会清理对应片段或小游戏模块的旧视频，包括本次未附新视频的任务。旧备份无法恢复已清理的视频。'));
   apply.disabled=false;
  };
  const loadArchive=async(file)=>{
@@ -1258,7 +1520,7 @@ function showVersionImport(initialFile){
    }
    stopProgress();requestId=null;
    mediaImportToken=result.mediaImportToken;if(!nativeApp){await importStore.mediaRequest('lease',{token:mediaImportToken,owner:LocalizationWorkspaceStore.mediaClient(),protect:false});leaseTimer=setInterval(()=>importStore.mediaRequest('lease',{token:mediaImportToken,owner:LocalizationWorkspaceStore.mediaClient(),protect:false}).catch(error=>setNotice('视频暂存续期失败：'+error.message)),60000);}await checkpoint();requireValue(typeof mediaImportToken==='string'&&mediaImportToken,'本机导入服务需要升级，缺少安全媒体事务标识。');
-   manifest=validateManifest(result.manifest,false);incomingPreviews=validatePreviewReferences(result,manifest);
+   manifest=validateManifest(result.manifest,false);
    const allTasks=[],wireHashes=[],wireProgress={progressChars:0,totalChars:0,progressCharacterCounts:{lao:0,khmer:0,myanmar:0},totalCharacterCounts:{lao:0,khmer:0,myanmar:0}},taskKeys=new Set();let wireHeader=null;
    const dialogueAssets=manifest.assets.filter(item=>item.type==='localization-dialogues');
    for(const [assetIndex,asset] of dialogueAssets.entries()){
@@ -1277,6 +1539,7 @@ function showVersionImport(initialFile){
    requireValue(languages.length===1,'一个空间只允许一种目标语言，请导入单语言 ZIP。');
    requireValue(LocalizationWorkspaceStore.validSpace(languages[0]),'目标语言代码无效。');
    requireValue(allTasks.reduce((count,task)=>count+task.entries.length,0)<=100000,'本次导入超过 100000 条对话。');
+   incomingPreviews=validatePreviewReferences(result,manifest,allTasks);
    LocalizationWorkload.validatePackage(manifest,allTasks,manifest.workload?wireProgress:null);
    const destination=await importSpaceFor(languages[0]);await checkpoint();
    if(destination!==workspaceStore.spaceId)targetSpace=destination;
@@ -1341,11 +1604,19 @@ function showVersionImport(initialFile){
    }
    tasks.splice(0,tasks.length,...nextTasks);workLedger=nextLedger;currentProjectId=manifest.projectId;currentManifest=structuredClone(manifest);currentPackageId=manifest.packageId;fileVersion={...manifest.fileVersion};
    pruneImportedTranslations();
-   for(const partName of new Set([...loaded.map(task=>task.partName),...Object.keys(incomingPreviews)])){delete previews[partName];if(Object.hasOwn(incomingPreviews,partName))previews[partName]=incomingPreviews[partName];}
+   const replacedPreviews=new Set(Object.keys(incomingPreviews));
+   for(const task of loaded){
+    replacedPreviews.add(task.partName);
+    const module=minigamePreviewKey(task);if(module)replacedPreviews.add(module);
+   }
+   for(const partName of replacedPreviews){
+    if(Object.hasOwn(incomingPreviews,partName))previews[partName]=incomingPreviews[partName];
+    else delete previews[partName];
+   }
    for(const partName of Object.keys(previews))if(!tasks.some(task=>ownsPreview(task,partName,previews[partName])))delete previews[partName];
    state.active=active;state.selected=selected;state.filter='all';state.search='';state.cursor=-1;find('#loc-filter').value='all';find('#loc-search').value='';
    await checkpoint();committing=true;cancel.disabled=true;find('#loc-close').disabled=true;progress.removeAttribute('value');progressText.textContent='正在原子保存，请稍候；此阶段不能取消。';await new Promise(resolve=>setTimeout(resolve,0));
-   changeSaved();const record=await saveWorkspace('导入新版本后',mediaImportToken);committed=true;mediaImportToken=null;progress.value=100;progressText.textContent='导入完成 · 100%';unlock();if(workspaceStore.spaceId)knownSpaces.add(workspaceStore.spaceId);else originalSpaceLanguage=loaded[0].language;rememberSpaces();renderAll();closeDialog();find('#loc-sentences').scrollTop=0;setNotice((split?globalSplitSummary(split):'版本导入完成并已自动保存到 '+languageLabel(loaded[0].language)+' 空间；同片段旧视频已清理。译文可通过备份恢复，旧视频不会恢复。')+(record.mediaWarning?' '+record.mediaWarning:''));
+   changeSaved();const record=await saveWorkspace('导入新版本后',mediaImportToken);committed=true;mediaImportToken=null;progress.value=100;progressText.textContent='导入完成 · 100%';unlock();if(workspaceStore.spaceId)knownSpaces.add(workspaceStore.spaceId);else originalSpaceLanguage=loaded[0].language;rememberSpaces();renderAll();closeDialog();find('#loc-sentences').scrollTop=0;setNotice((split?globalSplitSummary(split):'版本导入完成并已自动保存到 '+languageLabel(loaded[0].language)+' 空间；对应片段或小游戏模块的旧视频已清理。备份可恢复译文。')+(record.mediaWarning?' '+record.mediaWarning:''));
   }catch(error){MidaDiagnostics.report(error);
    if(committed){unlock();closeDialog();setNotice('数据已导入并保存，界面刷新失败，请重新打开应用：'+error.message);return;}
    if(workspaceChanged){workspaceStore=sourceStore;restoreWorkspace(previous);loaded=null;}

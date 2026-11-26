@@ -18,7 +18,7 @@ class LocalizationPreviewPlayer {
  expand(expanded){this.state.expanded=expanded;if(!expanded){this.video.pause();this.locatedEvent=null;}this.renderExpansion();this.options.onChange();}
  renderExpansion(){this.panel.hidden=!this.state.expanded;this.body.hidden=!this.state.expanded;}
  references(context){
-  if(context.task?.unitKind!=='chapter')return context.preview?[{partName:context.task.partName,reference:context.preview}]:[];
+  if(context.task?.unitKind!=='chapter')return context.preview?[{partName:context.partName,reference:context.preview}]:[];
   if(!context.task.partName?.trim())return [];
   return Object.entries(context.previews||{}).flatMap(([partName,reference])=>{
    const map=reference?.map;
@@ -34,18 +34,20 @@ class LocalizationPreviewPlayer {
  reset(){this.generation++;this.video.pause();this.video.removeAttribute('src');this.video.load();this.identity=null;this.reference=null;this.contextTask=null;this.sources=[];this.targets=[];this.targetSelect.replaceChildren();this.targetSelect.hidden=true;this.targetList.replaceChildren();this.targetList.hidden=true;this.desiredTime=null;this.pendingLoad=null;this.loading=false;this.available=false;this.locatedEvent=null;this.state.expanded=false;this.renderExpansion();this.setMessage('');this.options.onAvailabilityChange?.();}
  refresh(){
   const context=this.options.context(),sources=this.references(context),chapter=context.task?.unitKind==='chapter';
-  const identity=JSON.stringify([context.projectId,context.task?.partName,context.task?.language,context.task?.sourceHash,context.task?.unitKind,sources.map(source=>[source.partName,source.reference.recordingId,source.reference.mediaId])]);
+  const wholeVideo=context.preview?.mode==='video-only';
+  const identity=JSON.stringify([context.projectId,context.task?.partName,context.task?.language,context.task?.sourceHash,context.task?.unitKind,sources.map(source=>[source.partName,source.reference.recordingId,source.reference.mediaId,source.reference.mode])]);
   if(identity===this.identity&&this.contextTask===context.task&&(this.sources.some(source=>source.media)||this.loading))return this.pendingLoad||Promise.resolve();
   this.reset();this.identity=identity;this.contextTask=context.task;this.sources=sources;const generation=this.generation;
   for(const source of sources){
    source.eventsByPackage=new Map();
+   if(source.reference.mode==='video-only')continue;
    for(const event of source.reference.map.events){
     if(chapter?event.sourceUnit!==context.task.partName:event.sourceUnit?.trim()&&event.sourceUnit!==context.task.partName)continue;
     if(!source.eventsByPackage.has(event.packageName))source.eventsByPackage.set(event.packageName,[]);
     source.eventsByPackage.get(event.packageName).push(event);
    }
   }
-  this.title.textContent=(chapter?'章节预览 · ':'片段预览 · ')+(context.task?.partName||'未选择片段');this.video.hidden=true;
+  this.title.textContent=wholeVideo?'小游戏预览 · '+this.options.taskLabel(context.task):(chapter?'章节预览 · ':'片段预览 · ')+(context.task?.partName||'未选择片段');this.video.hidden=true;
   if(!sources.length){this.setMessage(chapter?'此章节没有明确来源的录制事件。':'此片段未附预览视频；导入带视频的 ZIP 后可按对话包定位。');return Promise.resolve();}
   this.setMessage('正在读取本机预览视频…');this.loading=true;
   this.pendingLoad=(async()=>{
@@ -68,14 +70,24 @@ class LocalizationPreviewPlayer {
  loadSource(source){
   const task=this.options.context().task,reference=source.reference;if(!source.media||this.contextTask!==task||!this.sources.includes(source))return false;
   this.available=true;this.video.hidden=false;
-  const names=new Set(task.entries.map(entry=>entry.dialoguePackage)),catalog=new Set(reference.map.packageNames||[]);
-  this.stale=[...names].some(name=>!catalog.has(name))||(!reference.map.chapterName&&task.unitKind!=='chapter'&&names.size!==catalog.size);
+  const wholeVideo=reference.mode==='video-only';
+  this.stale=false;
+  if(!wholeVideo){
+   const names=new Set(task.entries.map(entry=>entry.dialoguePackage)),catalog=new Set(reference.map.packageNames||[]);
+   this.stale=[...names].some(name=>!catalog.has(name))||(!reference.map.chapterName&&task.unitKind!=='chapter'&&names.size!==catalog.size);
+  }
   if(this.reference!==reference){
    this.video.pause();this.reference=reference;this.available=true;this.video.hidden=false;this.locatedEvent=null;this.video.src=source.media.url;this.lastSavedSecond=-1;
    this.desiredTime=this.state.positions[reference.mediaId]||0;
   }
-  this.title.textContent='片段预览 · '+source.partName+(task.unitKind==='chapter'?' · 章节 '+task.partName:'');
+  this.title.textContent=wholeVideo?'小游戏预览 · '+this.options.taskLabel(task):'片段预览 · '+source.partName+(task.unitKind==='chapter'?' · 章节 '+task.partName:'');
   this.setMessage(this.stale?'录制版本已落后，旧画面仅供参考，请在 Unity 更新录制。':'');this.applyTime();return true;
+ }
+ toggleWholeVideo(){
+  if(this.options.context().preview?.mode!=='video-only')return;
+  const expanded=!this.state.expanded;
+  if(expanded)this.refresh();
+  this.expand(expanded);
  }
  async seekPackage(packageName,{play=false}={}){
   const pending=this.refresh();const generation=this.generation;await pending;if(generation!==this.generation)return;
@@ -108,5 +120,5 @@ class LocalizationPreviewPlayer {
  selectTarget({source,event},{play=false}={}){if(this.loadSource(source)){this.seekEvent(event);for(const [index,button] of [...this.targetList.children].entries())button.setAttribute('aria-pressed',String(this.targets[index]?.event===event));if(play)this.playLocated();}else this.setMessage('所选录像已不可用，请重新导入预览视频。');}
  playLocated(){const generation=this.generation;this.video.play().catch(error=>{if(generation===this.generation&&error.name!=='AbortError')this.setMessage('视频未能开始播放，请点击视频自带的播放按钮重试。');});}
  seekEvent(event){this.video.pause();this.locatedEvent=event;this.desiredTime=event.timeMs/1000;this.setMessage(this.stale?'录制版本已落后，旧画面仅供参考，请在 Unity 更新录制。':'');this.applyTime();}
- applyTime(){if(!this.available||this.video.readyState<1||this.desiredTime===null)return;const duration=this.video.duration;if(!Number.isFinite(duration)||this.desiredTime>duration+.1){this.setMessage('映射时间超出视频长度，请重新录制此片段。');this.desiredTime=null;return;}this.video.currentTime=Math.min(duration,Math.max(0,this.desiredTime));this.desiredTime=null;}
+ applyTime(){if(!this.available||this.video.readyState<1||this.desiredTime===null)return;const duration=this.video.duration;if(!Number.isFinite(duration)||this.desiredTime>duration+.1){this.setMessage(this.reference?.mode==='video-only'?'该视频的保存位置超出时长。':'映射时间超出视频长度，请重新录制此片段。');this.desiredTime=null;return;}this.video.currentTime=Math.min(duration,Math.max(0,this.desiredTime));this.desiredTime=null;}
 }
