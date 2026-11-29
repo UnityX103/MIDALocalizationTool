@@ -86,9 +86,10 @@ class LocalizationVideoLibrary {
    const byIdentity=new Map();
    for(const record of records){
     const key=LocalizationVideoLibrary.identity(record),previous=byIdentity.get(key);
-    if(!previous||(!previous.shared&&(record.shared||record.spaceId===store.spaceId)))byIdentity.set(key,record);
+    if(!previous||record.activeRecording||(!previous.activeRecording&&!previous.shared&&(record.shared||record.spaceId===store.spaceId)))byIdentity.set(key,record);
    }
    this.records=[...byIdentity.values()].sort((a,b)=>a.partName.localeCompare(b.partName,undefined,{numeric:true})
+    ||Number(Boolean(b.activeRecording))-Number(Boolean(a.activeRecording))
     ||(Date.parse(b.recordedAtUtc)||0)-(Date.parse(a.recordedAtUtc)||0)||a.recordingId.localeCompare(b.recordingId));
   }catch(error){
    if(generation!==this.generation)return;
@@ -103,7 +104,7 @@ class LocalizationVideoLibrary {
   const duration=Number.isSafeInteger(record.durationMs)?' · '+LocalizationVideoLibrary.formatTime(record.durationMs):'';
   const recorded=Date.parse(record.recordedAtUtc);
   const date=' · '+(Number.isFinite(recorded)?new Date(recorded).toLocaleString():record.recordingId.slice(0,8));
-  return name+duration+date;
+  return name+duration+date+(record.activeRecording?' · 当前录制':'');
  }
  render(){
   const search=this.filter.value.trim().toLocaleLowerCase();
@@ -145,6 +146,14 @@ class LocalizationVideoLibrary {
   return [...byPart.values()].map(libraryRecord=>({partName:libraryRecord.partName,reference:{
    mediaId:libraryRecord.mediaId,recordingId:libraryRecord.recordingId,mode:libraryRecord.mode,libraryRecord
   }}));
+ }
+ activeRecording(projectId,partName){
+  return this.records.find(record=>record.projectId===projectId&&record.partName===partName&&record.activeRecording===true);
+ }
+ isSuperseded(identity){
+  const [project,part,recording]=JSON.parse(identity);
+  const active=recording!==null&&this.activeRecording(project,part);
+  return Boolean(active&&LocalizationVideoLibrary.identity(active)!==identity);
  }
  static readRanges(){
   const data=JSON.parse(localStorage.getItem(this.storageKey)||'{}');

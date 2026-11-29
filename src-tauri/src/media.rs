@@ -6,6 +6,9 @@ use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Component, Path, PathBuf};
 use uuid::Uuid;
 
+#[path = "media/recording_library.rs"]
+pub mod recording_library;
+
 pub const MAX_VIDEO_BYTES: u64 = 512 * 1024 * 1024;
 pub const MAX_ZIP_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 pub(crate) const VIDEO_ONLY: &str = "video-only";
@@ -163,7 +166,14 @@ pub fn validate_map(
     part: &str,
     recording: &str,
     video_hash: &str,
+    independent: bool,
 ) -> Result<(), String> {
+    let fields = ["format", "formatVersion", "projectId", "partName", "recordingId", "hashAlgorithmVersion",
+        "catalogHash", "recordedPackagesHash", "packageNames", "recordedPackageNames", "videoSha256",
+        "durationMs", "frameRate", "events", "chapterName", "sourceHash", "recordedAtUtc"];
+    if independent && !map.as_object().is_some_and(|value| value.keys().all(|key| fields.contains(&key.as_str()))) {
+        return Err("预览映射包含未知字段".into());
+    }
     if let Some(source_hash) = map.get("sourceHash") {
         if !source_hash.as_str().is_some_and(|hash| hash.len() == 64
             && hash.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))) {
@@ -176,7 +186,26 @@ pub fn validate_map(
             return Err("预览映射 recordedAtUtc 必须是有效非空文本".into());
         }
     }
-    validate_stored_map(map, project, part, recording, video_hash)
+    validate_stored_map(map, project, part, recording, video_hash)?;
+    if !independent {
+        return Ok(());
+    }
+    for event in map["events"].as_array().ok_or("媒体事件列表无效")? {
+        if !event.as_object().is_some_and(|event| event.keys().all(|key|
+            ["packageName", "occurrence", "frame", "timeMs", "sourceUnit"].contains(&key.as_str()))) {
+            return Err("预览事件包含未知字段".into());
+        }
+        if event["sourceUnit"].as_str().is_some_and(|source| !source.trim().is_empty()
+            && source != part && map["chapterName"] != source) {
+            return Err("预览事件不属于录像片段或章节".into());
+        }
+        let frame = u128::from(integer(event, "frame", 0)?);
+        let time = u128::from(integer(event, "timeMs", 0)?);
+        if (time * 30).abs_diff(frame * 1000) > 30 {
+            return Err("预览事件帧与毫秒时间不一致".into());
+        }
+    }
+    Ok(())
 }
 
 // Older desktop versions retained optional recording metadata without validating
@@ -277,7 +306,7 @@ fn recording_directory(
     Ok(path)
 }
 
-fn read_media_json(path: &Path) -> Result<Value, String> {
+fn read_media_bytes(path: &Path) -> Result<Vec<u8>, String> {
     safe_path(path)?;
     let file = File::open(path).map_err(|_| MISSING.to_owned())?;
     if file.metadata().map_err(|error| error.to_string())?.len() > MAX_MEDIA_JSON_BYTES {
@@ -290,7 +319,11 @@ fn read_media_json(path: &Path) -> Result<Value, String> {
     if bytes.len() as u64 > MAX_MEDIA_JSON_BYTES {
         return Err("媒体信息文件过大".into());
     }
-    serde_json::from_slice(&bytes).map_err(|error| error.to_string())
+    Ok(bytes)
+}
+
+fn read_media_json(path: &Path) -> Result<Value, String> {
+    serde_json::from_slice(&read_media_bytes(path)?).map_err(|error| error.to_string())
 }
 
 pub fn resolve(
@@ -344,7 +377,8 @@ pub fn list_recordings(root: &Path, project: Option<&str>, space: &str, shared: 
                 safe_path(&whole)?;
                 let video_only = whole.is_file();
                 let metadata_path = if video_only { whole } else { directory.join("dialogue-map.json") };
-                let Ok(metadata) = read_media_json(&metadata_path) else { continue };
+                let Ok(bytes) = read_media_bytes(&metadata_path) else { continue };
+                let Ok(metadata) = serde_json::from_slice::<Value>(&bytes) else { continue };
                 let (Ok(project_id), Ok(part), Ok(recording), Ok(hash)) = (
                     text(&metadata, "projectId"), text(&metadata, "partName"),
                     text(&metadata, "recordingId"), text(&metadata, "videoSha256"),
@@ -362,6 +396,7 @@ pub fn list_recordings(root: &Path, project: Option<&str>, space: &str, shared: 
                     events.iter().any(|event| event["sourceUnit"] == name)));
                 found.push(json!({"projectId":project_id,"partName":part,"recordingId":recording,
                     "mediaId":media_id,"videoSha256":hash,"durationMs":metadata["durationMs"].as_u64(),
+                    "mapSha256":(!video_only).then(|| package_hash(&bytes)),
                     "chapterName":chapter,"chapterMapped":chapter_mapped,"recordedAtUtc":metadata["recordedAtUtc"].as_str(),
                     "mode":if video_only { VIDEO_ONLY } else { "mapped" },"spaceId":space,"shared":shared,
                     "displayName":metadata["displayName"].as_str()}));
@@ -382,50 +417,6 @@ fn media_subdirectories(path: &Path) -> Result<Vec<PathBuf>, String> {
         },
         Err(error) => Some(Err(error.to_string())),
     }).collect()
-}
-
-pub fn list_library(root: &Path, project: Option<&str>) -> Result<Vec<Value>, String> {
-    let mut result = Vec::new();
-    for archive in media_subdirectories(&root.join("archives"))? {
-        let Some(id) = archive.file_name().and_then(|name| name.to_str()).filter(|id| valid_uuid(id)) else { continue };
-        let mut records = list_recordings(&archive, project, "", true)?;
-        for record in &mut records {
-            record["libraryBundle"] = json!(id);
-        }
-        result.extend(records);
-    }
-    Ok(result)
-}
-
-pub fn library_archive(root: &Path, bundle: &str) -> Result<PathBuf, String> {
-    if !valid_uuid(bundle) { return Err("视频包标识无效".into()); }
-    Ok(root.join("archives").join(bundle))
-}
-
-pub fn publish_library(root: &Path, stage: &StagedImport) -> Result<(), String> {
-    if !stage.preview_bundle || stage.previews.is_empty() {
-        return Err("仅独立视频包可以发布到视频库".into());
-    }
-    let archives = root.join("archives");
-    ensure_directory(&archives)?;
-    let destination = archives.join(&stage.token);
-    safe_path(&destination)?;
-    if destination.exists() { return Err("视频包目标已存在".into()); }
-
-    let existing = list_library(root, Some(&stage.project_id))?;
-    let temporary = stage.directory.join("library-archive");
-    let promoted = promote_recordings(&temporary, stage, |part, reference| {
-        let hash = reference.get("videoSha256").unwrap_or(&reference["map"]["videoSha256"]);
-        !existing.iter().any(|record| record["partName"] == part
-            && record["recordingId"] == reference["recordingId"] && record["videoSha256"] == *hash)
-    })?;
-    if !promoted.is_empty() {
-        if let Err(error) = fs::rename(&temporary, &destination) {
-            rollback(stage, &promoted);
-            return Err(error.to_string());
-        }
-    }
-    Ok(())
 }
 
 pub fn validate_references(snapshot: &Value) -> Result<(), String> {

@@ -329,7 +329,7 @@ async function switchSpace(space){
   if(space)knownSpaces.add(space);rememberSpaces();closeDialog();setNotice(record?.mediaWarning||'已切换语言空间，其他空间的数据与视频保持不变。');
   find('#loc-save-state').textContent=record?'已恢复此空间的自动保存':'此空间尚未导入数据';
  }catch(error){MidaDiagnostics.report(error);setNotice('空间切换失败，当前编辑保留：'+error.message);}
- finally{switchingSpace=false;root.inert=false;renderSpaces();}
+ finally{switchingSpace=false;root.inert=false;renderSpaces();updateSummary();}
 }
 let storageReady=false,saveQueue=Promise.resolve(),editRevision=0;
 const pendingTaskSaves=new Map(),candidateDirty=new Set(),entrySaveBatches=new Map();
@@ -393,8 +393,14 @@ const previewPlayer=new LocalizationPreviewPlayer(find('#loc-preview'),{
   const task=tasks[state.active],partName=minigamePreviewKey(task)||task?.partName;
   const reference=previews[partName];
   const preview=isMinigameTask(task)&&reference?.mode!=='video-only'?null:reference;
-  const library=!historyView&&videoLibrary.projectId===currentProjectId?videoLibrary.referencesFor(task,partName):[];
-  return {projectId:currentProjectId,task,previews,partName,preview,library};
+  const currentLibrary=!historyView&&!workspaceStore.tutorial&&videoLibrary.projectId===currentProjectId;
+  const ordinary=task&&task.unitKind!=='chapter'&&!isMinigameTask(task)&&!LocalizationWorkspaceStore.isGlobalTask(task);
+  const activeRecording=ordinary&&currentLibrary?videoLibrary.activeRecording(currentProjectId,partName):null;
+  const needsRecordingIndex=ordinary&&!historyView&&!workspaceStore.tutorial&&!activeRecording;
+  const awaitingRecordingIndex=Boolean(needsRecordingIndex&&(!currentLibrary||videoLibrary.loading));
+  const recordingIndexError=Boolean(needsRecordingIndex&&currentLibrary&&videoLibrary.error);
+  const library=currentLibrary?videoLibrary.referencesFor(task,partName):[];
+  return {projectId:currentProjectId,task,previews,partName,preview,library,activeRecording,awaitingRecordingIndex,recordingIndexError};
  },
  taskLabel:taskDisplayName,
  partLabel:partName=>workspaceStore.tutorial?({'TutorialCameraA':'教程镜头A','TutorialCameraB':'教程镜头B'}[partName]||partName):partName,
@@ -429,6 +435,7 @@ function showVideoContextMenu(event,record,anchor){
  const link=LocalizationVideoLibrary.link(LocalizationVideoLibrary.identity(record));
  copy.addEventListener('click',async()=>{
   try{
+   await workspaceStore.pinVideos([LocalizationVideoLibrary.identity(record)]);
    if(nativeApp)await invokeNative('copy_video_link',{text:link});
    else await navigator.clipboard.writeText(link);
    setNotice('已复制视频链接。');
@@ -460,7 +467,8 @@ function renderGlobalVideoControls(){
 function videoReferenceLabel(ref){
  const record=videoLibrary.findVideo(ref.video);
  const name=record?videoLibrary.label(record):JSON.parse(ref.video)[1]+' · '+LocalizationVideoLibrary.missing;
- return ref.startMs===undefined?name:name+' · '+LocalizationVideoLibrary.formatTime(ref.startMs)+' – '+LocalizationVideoLibrary.formatTime(ref.endMs);
+ const time=ref.startMs===undefined?'':' · '+LocalizationVideoLibrary.formatTime(ref.startMs)+' – '+LocalizationVideoLibrary.formatTime(ref.endMs);
+ return name+time+(videoLibrary.isSuperseded(ref.video)?' · 历史录制，请在当前录制上重新标注':'');
 }
 function playGlobalVideoReference(ref){
  const record=videoLibrary.findVideo(ref.video);
@@ -475,7 +483,7 @@ function showGlobalVideoRange(){
  status.setAttribute('role','status');
  const author=LocalizationVideoLibrary.readReferences(task,project);
  let ranges=videoLibrary.ranges(project,task.partName),editing=null;
- const selectedVideo=previewPlayer.libraryPlayback?.record;
+ const selectedVideo=previewPlayer.libraryPlayback?.record||previewPlayer.reference?.libraryRecord;
  const select=element('select');
  select.setAttribute('aria-label','从视频库选择');
  const placeholder=element('option','','从视频库选择');
@@ -498,7 +506,7 @@ function showGlobalVideoRange(){
   capture.addEventListener('click',()=>{
    try{
     const video=LocalizationVideoLibrary.readLink(link.value.trim(),project);
-    const record=previewPlayer.libraryPlayback?.record;
+    const record=previewPlayer.libraryPlayback?.record||previewPlayer.reference?.libraryRecord;
     if(!record||LocalizationVideoLibrary.identity(record)!==video||previewPlayer.video.readyState<1)
      throw new Error('先在右侧视频库定位到这份视频的播放位置。');
     input.value=LocalizationVideoLibrary.formatTime(Math.round(previewPlayer.video.currentTime*1000));status.textContent='';
@@ -541,7 +549,8 @@ function showGlobalVideoRange(){
    list.append(row);
   }
  }
- save.addEventListener('click',()=>{
+ save.addEventListener('click',async()=>{
+  save.disabled=true;
   try{
    const video=LocalizationVideoLibrary.readLink(link.value.trim(),project),record=videoLibrary.findVideo(video),ref={video};
    if(start.value.trim()||end.value.trim()){
@@ -550,12 +559,18 @@ function showGlobalVideoRange(){
     if(Number.isSafeInteger(record?.durationMs)&&endMs>record.durationMs)throw new Error('结束时间超过视频长度。');
     Object.assign(ref,{startMs,endMs});
    }
+   if(!LocalizationVideoLibrary.validTimes(ref.startMs,ref.endMs))throw new Error('请输入这份录像的开始和结束时间。');
+   if(editing&&editing.video!==video)throw new Error('录像已变更，请添加新标注并重新取时。旧标注会保留。');
    if([...author,...ranges].some(item=>item!==editing&&item.video===video&&item.startMs===ref.startMs&&item.endMs===ref.endMs))
     throw new Error('这个视频位置已经关联。');
    if(!editing&&ranges.length>=100)throw new Error('每张表最多保存 100 个本机视频标注。');
-   replaceRanges(editing?ranges.map(item=>item===editing?ref:item):[...ranges,ref]);clearForm();
+   const currentEdit=editing,currentRanges=ranges;
+   const next=editing?ranges.map(item=>item===editing?ref:item):[...ranges,ref];
+   await workspaceStore.pinVideos([video]);
+   if(find('#loc-overlay').hidden||!content.contains(save)||currentEdit!==editing||ranges!==currentRanges)return;
+   replaceRanges(next);clearForm();
    status.textContent=record?'已保存视频关联。':LocalizationVideoLibrary.missing;
-  }catch(error){status.textContent=error.message;}
+  }catch(error){status.textContent=error.message;}finally{save.disabled=false;}
  });
  actions.append(cancel,save);content.append(status,actions);render();link.focus();
 }
@@ -1635,14 +1650,23 @@ async function validateDialogueData(data,manifest,taskKeys,asset,checkpoint){
  }
  return data.tasks;
 }
+const videoImportActions={
+ activate:'设为各语言共用的当前录制',
+ replace:'替换各语言共用的当前录制',
+ reuse:'此录制已生效，复用缓存',
+ older:'此录制较早或时间未知，保留当前录制',
+ archive:'导入视频库',
+ ambiguous:'无法判断先后，默认保留当前录制'
+};
 function showVersionImport(initialFile){
  if(workspaceStore.tutorial){setNotice('真实 ZIP 不会导入教程空间。请退出教程后导入真实 ZIP。');return;}
  if(jsonBusy||historyView||historyBusy||importInProgress||exporting||switchingSpace||clearingCache||appUpdateInstalling||updateDialogActive||!storageReady){setNotice('请先返回当前最新版本，并等待当前操作完成后导入。');return;}
  let importStore=workspaceStore,targetSpace=null;
- const content=openDialog(tasks.length?'导入新版本':'导入 ZIP');let manifest=null,loaded=null,loadToken=0,mediaImportToken=null,incomingPreviews=Object.create(null),wireFingerprint=null,sourcePackage=false,videoBundle=false;
+ const content=openDialog(tasks.length?'导入新版本':'导入 ZIP');let manifest=null,loaded=null,loadToken=0,mediaImportToken=null,incomingPreviews=Object.create(null),wireFingerprint=null,sourcePackage=false,videoBundle=false,videoPlan=null;
+ const videoOverrides=new Set();
  let cancelled=false,committing=false,busy=true,requestId=null,unlisten=null,pollTimer=null,parser=null,rejectParse=null,disposed=false,unlocked=false,cancelCompletion=null;
  const savedInert=new Map([...root.children].filter(child=>child.id!=='loc-overlay').map(child=>[child,child.inert]));
- const unlock=()=>{if(unlocked)return;unlocked=true;for(const [child,inert] of savedInert)child.inert=inert;root.removeAttribute('aria-busy');find('#loc-close').disabled=false;importInProgress=false;cancelActiveImport=null;};
+ const unlock=()=>{if(unlocked)return;unlocked=true;for(const [child,inert] of savedInert)child.inert=inert;root.removeAttribute('aria-busy');find('#loc-close').disabled=false;importInProgress=false;cancelActiveImport=null;updateSummary();};
  for(const child of savedInert.keys())child.inert=true;
  importInProgress=true;previewPlayer.video.pause();
  const control=async(action,payload={})=>{
@@ -1701,7 +1725,7 @@ function showVersionImport(initialFile){
   apply.disabled=false;
  };
  const loadArchive=async(file)=>{
-  const token=++loadToken;mediaImportToken=null;incomingPreviews=Object.create(null);manifest=null;loaded=null;targetSpace=null;apply.textContent='导入并合并';apply.disabled=true;preview.replaceChildren();
+  const token=++loadToken;mediaImportToken=null;incomingPreviews=Object.create(null);manifest=null;loaded=null;targetSpace=null;videoPlan=null;videoOverrides.clear();apply.textContent='导入并合并';apply.disabled=true;preview.replaceChildren();
   const isCurrent=()=>token===loadToken&&content.contains(apply)&&!find('#loc-overlay').hidden;
   try{
    let result,fileName;
@@ -1729,10 +1753,27 @@ function showVersionImport(initialFile){
     const names=result.videoParts;
     requireValue(Array.isArray(names)&&names.length&&Object.keys(result.assets||{}).length===0,'独立视频包没有可用的视频。');
     requireValue(!currentProjectId||currentProjectId===result.manifest.projectId,'这个视频包属于其他项目，请先切换到对应项目的语言空间。');
-    manifest=result.manifest;videoBundle=true;
+    manifest=result.manifest;
+    videoPlan=await importStore.previewVideoImport(mediaImportToken,manifest.projectId);
+    await checkpoint();
+    requireValue(Array.isArray(videoPlan)&&videoPlan.length===names.length&&
+     videoPlan.every(item=>names.includes(item.partName)&&Object.hasOwn(videoImportActions,item.action)),'视频导入预览无效。');
+    videoBundle=true;
     headline.textContent=fileName+' · '+names.length+' 份视频';
-    preview.append(element('p','helper','导入后在右侧视频库查看。同一项目的各语言空间共用这些视频。'));
-    apply.textContent='导入视频库';apply.disabled=false;
+    for(const item of videoPlan){
+     const previous=item.currentRecordingId?'（当前 '+item.currentRecordingId.slice(0,8)+(item.currentTimeKnown?'':'，录制时间未知')+'）':'';
+     preview.append(element('p','helper',item.partName+' · '+videoImportActions[item.action]+previous));
+     if(item.canReplace){
+      const label=element('label','helper'),option=element('input');
+      option.type='checkbox';option.addEventListener('change',()=>{
+       if(option.checked)videoOverrides.add(item.partName);else videoOverrides.delete(item.partName);
+      });
+      label.append(option,' 确认使用此文件中的 '+item.partName+' 录制');preview.append(label);
+     }
+    }
+    if(videoPlan.some(item=>item.action==='replace'||item.canReplace))
+     preview.append(element('p','helper','已有时间标注仍绑定原录像。请在新录像上重新标注。'));
+    apply.textContent='确认导入视频';apply.disabled=false;
     report(80,'校验完成，等待确认导入');
     return;
    }
@@ -1786,10 +1827,18 @@ function showVersionImport(initialFile){
    if(videoBundle){
     committing=true;cancel.disabled=true;find('#loc-close').disabled=true;
     progress.removeAttribute('value');progressText.textContent='正在保存到视频库…';
-    const result=await importStore.publishVideos(mediaImportToken,manifest.projectId);
-    committed=true;mediaImportToken=null;unlock();closeDialog();
+    const result=await importStore.publishVideos(mediaImportToken,manifest.projectId,videoPlan,[...videoOverrides]);
+    committed=true;mediaImportToken=null;
     await videoLibrary.refresh(true);
-    previewPlayer.expand(true);setNotice(result?.cleanupPending?'视频已导入视频库，暂存清理将在服务重启时重试。':'视频已导入视频库。');
+    if(videoLibrary.error)throw new Error(videoLibrary.error);
+    const replaced=videoPlan.filter(item=>item.action==='replace'||item.action==='activate'||videoOverrides.has(item.partName)).length;
+    if(replaced&&previewPlayer.libraryPlayback&&tasks[state.active]&&!canAnnotateVideo(tasks[state.active]))previewPlayer.reset();
+    await previewPlayer.refresh();
+    unlock();closeDialog();cacheChannel?.postMessage('video-library-changed');
+    previewPlayer.expand(true);
+    const message=replaced?'已生效 '+replaced+' 份片段录制，各语言空间共用。'
+     :videoPlan.some(item=>item.action==='archive')?'视频已导入视频库。':'当前录制已保留。';
+    setNotice(message+(result?.cleanupPending?' 部分已替换的缓存尚未清理。':''));
     return;
    }
    requireValue(loaded&&manifest,'请先读取完整版本。');report(81,'备份原工作区');await checkpoint();const saved=await saveWorkspace('导入新版本前',null,true);await checkpoint();if(saved?.mediaWarning)throw new Error(saved.mediaWarning);
@@ -1837,6 +1886,8 @@ function showVersionImport(initialFile){
    for(const partName of Object.keys(previews))if(!tasks.some(task=>ownsPreview(task,partName,previews[partName])))delete previews[partName];
    state.active=active;state.selected=selected;state.filter='all';state.search='';state.cursor=-1;find('#loc-filter').value='all';find('#loc-search').value='';
    await checkpoint();committing=true;cancel.disabled=true;find('#loc-close').disabled=true;progress.removeAttribute('value');progressText.textContent='正在原子保存，请稍候；此阶段不能取消。';await new Promise(resolve=>setTimeout(resolve,0));
+   const authoredVideos=loaded.flatMap(task=>LocalizationVideoLibrary.readReferences(task,manifest.projectId).map(ref=>ref.video));
+   await workspaceStore.pinVideos(authoredVideos);
    changeSaved();const record=await saveWorkspace('导入新版本后',mediaImportToken);committed=true;mediaImportToken=null;progress.value=100;progressText.textContent='导入完成 · 100%';unlock();if(workspaceStore.spaceId)knownSpaces.add(workspaceStore.spaceId);else originalSpaceLanguage=loaded[0].language;rememberSpaces();renderAll();if(Object.keys(incomingPreviews).length)void videoLibrary.refresh(true);closeDialog();find('#loc-sentences').scrollTop=0;setNotice((split?globalSplitSummary(split):'版本导入完成并已自动保存到 '+languageLabel(loaded[0].language)+' 空间。备份可恢复译文。')+(record.mediaWarning?' '+record.mediaWarning:''));
   }catch(error){MidaDiagnostics.report(error);
    if(committed){unlock();closeDialog();setNotice('数据已导入并保存，界面刷新失败，请重新打开应用：'+error.message);return;}
@@ -1913,6 +1964,7 @@ root.addEventListener('keydown',event=>{if(!find('#loc-overlay').hidden){if(even
 find('#loc-workspace').addEventListener('click',()=>{closeDialog();state.menu=true;renderAll();changeSaved();});
 const cacheChannel=!nativeApp&&globalThis.BroadcastChannel?new BroadcastChannel('mida-localization-editor-cache'):null;
 if(cacheChannel)cacheChannel.onmessage=event=>{
+ if(event.data==='video-library-changed'&&!workspaceStore.tutorial){void videoLibrary.refresh(true);return;}
  if(event.data!=='clearing'||workspaceStore.tutorial)return;
  clearingCache=true;storageReady=false;previewPlayer.video.pause();root.inert=true;
  setNotice('另一个编辑器页面正在清空所有空间。请等待该页面完成，再刷新此页面；本页已停止编辑和保存。');

@@ -30,6 +30,13 @@ class LocalizationPreviewPlayer {
  expand(expanded){this.state.expanded=expanded;if(!expanded){this.video.pause();this.locatedEvent=null;}this.renderExpansion();this.options.onChange();}
  renderExpansion(){this.panel.hidden=!this.state.expanded;this.body.hidden=!this.state.expanded;}
  references(context){
+  if(context.activeRecording){
+   const libraryRecord=context.activeRecording;
+   return [{partName:libraryRecord.partName,reference:{
+    mediaId:libraryRecord.mediaId,recordingId:libraryRecord.recordingId,libraryRecord
+   }}];
+  }
+  if(context.awaitingRecordingIndex||context.recordingIndexError)return [];
   const direct=context.task?.unitKind!=='chapter'
    ?(context.preview?[{partName:context.partName,reference:context.preview}]:[])
    :Object.entries(context.previews||{}).flatMap(([partName,reference])=>{
@@ -57,7 +64,12 @@ class LocalizationPreviewPlayer {
   if(keepOpen){this.state.expanded=true;this.renderExpansion();this.options.onAvailabilityChange?.();}
   for(const source of sources)source.eventsByPackage=new Map();
   this.title.textContent=wholeVideo?'小游戏预览 · '+this.options.taskLabel(context.task):(chapter?'章节预览 · ':'片段预览 · ')+(context.task?.partName||'未选择片段');this.video.hidden=true;
-  if(!sources.length){this.setMessage(chapter?'此章节没有明确来源的录制事件。':'此片段未附预览视频；导入带视频的 ZIP 后可按对话包定位。');return Promise.resolve();}
+  if(!sources.length){
+   this.setMessage(context.recordingIndexError?'无法核对共享录制，请重新打开视频库。':
+    context.awaitingRecordingIndex?'正在读取本项目的共享录制…':
+    chapter?'此章节没有明确来源的录制事件。':'此片段未附预览视频；导入带视频的 ZIP 后可按对话包定位。');
+   return Promise.resolve();
+  }
   this.setMessage('正在读取本机预览视频…');this.loading=true;
   this.pendingLoad=(async()=>{
    let next=0;

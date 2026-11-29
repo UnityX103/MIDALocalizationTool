@@ -71,9 +71,25 @@ class LocalizationWorkspaceStore {
   if(this.tutorial)return [];
   return this.native?MidaDiagnostics.invoke('list_preview_library',{projectId}):this.mediaRequest('library/list',{projectId});
  }
- async publishVideos(token,projectId){
+ async previewVideoImport(token,projectId){
   if(this.tutorial)throw new Error('教程媒体与真实媒体缓存独立');
-  return this.native?MidaDiagnostics.invoke('publish_preview_bundle',{token,projectId}).catch(error=>{throw new Error(String(error?.message||error));}):this.mediaRequest('library/publish',{token,projectId},{timeout:300000});
+  return this.native?MidaDiagnostics.invoke('preview_video_import',{token,projectId})
+   .catch(error=>{throw new Error(String(error?.message||error));})
+   :this.mediaRequest('library/preview',{token,projectId});
+ }
+ async publishVideos(token,projectId,plan,overrides){
+  if(this.tutorial)throw new Error('教程媒体与真实媒体缓存独立');
+  return this.native?MidaDiagnostics.invoke('publish_preview_bundle',{token,projectId,plan,overrides}).catch(error=>{throw new Error(String(error?.message||error));})
+   :this.mediaRequest('library/publish',{token,projectId,plan,overrides},{timeout:300000});
+ }
+ async pinVideos(identities){
+  const recordings=[...new Set(identities)].map(identity=>JSON.parse(identity)).filter(identity=>identity[2]!==null);
+  for(let index=0;index<recordings.length;index+=100){
+   const batch=recordings.slice(index,index+100);
+   if(this.native)await MidaDiagnostics.invoke('pin_preview_recording',{identities:batch})
+    .catch(error=>{throw new Error(String(error?.message||error));});
+   else await this.mediaRequest('library/pin',{identities:batch});
+  }
  }
  async resolveVideo(projectId,partName,reference){
   const {recordingId,mediaId,libraryRecord}=reference;

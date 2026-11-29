@@ -20,7 +20,7 @@ from uuid import uuid4
 
 from media_store import MediaError, MediaStore
 from import_jobs import ImportJobs
-from package_io import CHUNK_BYTES, MAX_EXPORT_BYTES, MAX_ZIP_BYTES, accepts_translation, parse_json, write_package
+from package_io import CHUNK_BYTES, MAX_EXPORT_BYTES, MAX_ZIP_BYTES, accepts_translation, parse_json, valid_text, write_package
 
 ROOT = Path(__file__).resolve().parent
 MAX_RANGE_BYTES = 8 * 1024 * 1024
@@ -420,13 +420,24 @@ class EditorHandler(BaseHTTPRequestHandler):
         except (ValueError, OSError) as error:
             self.reply(400, {'error': str(error)})
 
+    def legacy_recordings(self, project):
+        records = self.server.media_store.list_recordings(project, '')
+        spaces = self.server.output_directory / '.spaces'
+        if spaces.is_dir() and not spaces.is_symlink():
+            for space in spaces.iterdir():
+                if (re.fullmatch(r'[a-z][a-z0-9_-]{0,31}', space.name) and not space.is_symlink()
+                        and (space / '.media-cache' / 'store.sqlite3').is_file()):
+                    records.extend(self.store_for_space(space.name).list_recordings(project, space.name))
+        return records
+
     def handle_post(self):
         self.close_connection = True
         if not self.valid_host() or self.headers.get_all('Origin') != [self.server.origin]:
             self.reply(403, {'error': '不允许跨站操作'})
             return
         if self.path not in ('/api/export', '/api/import', '/api/media/commit', '/api/media/discard', '/api/media/info', '/api/media/relocate', '/api/media/lease', '/api/media/reconcile',
-                             '/api/media/library/list', '/api/media/library/publish', '/api/cache/clear'):
+                             '/api/media/library/list', '/api/media/library/preview', '/api/media/library/publish',
+                             '/api/media/library/pin', '/api/cache/clear'):
             self.reply(404, {'error': '接口不存在'})
             return
         expected_type = 'application/zip' if self.path == '/api/import' else 'application/json'
@@ -438,7 +449,9 @@ class EditorHandler(BaseHTTPRequestHandler):
             if len(lengths) != 1 or not re.fullmatch(r'[0-9]{1,12}', lengths[0]):
                 raise ValueError('Content-Length 无效或重复')
             length = int(lengths[0])
-            maximum = MAX_ZIP_BYTES if self.path == '/api/import' else (65536 if self.path.startswith('/api/media/') else MAX_EXPORT_BYTES)
+            maximum = (MAX_ZIP_BYTES if self.path == '/api/import' else
+                       256 * 1024 if self.path.startswith('/api/media/library/') else
+                       65536 if self.path.startswith('/api/media/') else MAX_EXPORT_BYTES)
             if not 0 < length <= maximum:
                 self.reply(413, {'error': '导出内容为空或超过大小上限'})
                 return
@@ -502,26 +515,29 @@ class EditorHandler(BaseHTTPRequestHandler):
                         or request['projectId'] is not None and not isinstance(request['projectId'], str)):
                     raise ValueError('视频库项目标识无效')
                 project = request['projectId']
-                records = self.server.media_store.list_recordings(project, '')
-                records.extend(self.server.video_library.list_recordings(project, ''))
-                spaces = self.server.output_directory / '.spaces'
-                if spaces.is_dir() and not spaces.is_symlink():
-                    for space in spaces.iterdir():
-                        if (re.fullmatch(r'[a-z][a-z0-9_-]{0,31}', space.name) and not space.is_symlink()
-                                and (space / '.media-cache' / 'store.sqlite3').is_file()):
-                            records.extend(self.store_for_space(space.name).list_recordings(project, space.name))
+                records = self.legacy_recordings(project) + self.server.video_library.list_recordings(project, '')
                 self.reply(200, records)
                 return
+            if self.path == '/api/media/library/preview':
+                if not isinstance(request, dict) or set(request) != {'token', 'projectId'} or not valid_text(request['projectId']):
+                    raise ValueError('视频库预览参数无效')
+                self.reply(200, self.server.video_library.preview_recordings(
+                    self.media_store, request['token'], request['projectId'], self.legacy_recordings(request['projectId'])))
+                return
             if self.path == '/api/media/library/publish':
-                if not isinstance(request, dict) or set(request) != {'token', 'projectId'}:
+                if (not isinstance(request, dict) or set(request) != {'token', 'projectId', 'plan', 'overrides'}
+                        or not valid_text(request['projectId']) or not isinstance(request['plan'], list)
+                        or not isinstance(request['overrides'], list) or not all(isinstance(v, str) for v in request['overrides'])):
                     raise ValueError('视频库确认参数无效')
-                source, library = self.media_store, self.server.video_library
-                try:
-                    source.relocate(request['token'], library)
-                except MediaError as error:
-                    if error.status != 404:
-                        raise
-                self.reply(200, library.commit(request['token'], request['projectId']))
+                self.reply(200, self.server.video_library.publish_recordings(
+                    self.media_store, request['token'], request['projectId'],
+                    request['plan'], request['overrides'], self.legacy_recordings(request['projectId'])))
+                return
+            if self.path == '/api/media/library/pin':
+                if not isinstance(request, dict) or set(request) != {'identities'}:
+                    raise ValueError('录像标注身份无效')
+                self.server.video_library.pin_recordings(request['identities'])
+                self.reply(200, {'ok': True})
                 return
             if self.path == '/api/media/info':
                 self.reply(200, self.media_store.info(request))

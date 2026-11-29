@@ -366,9 +366,14 @@ pub fn read_package(path: &Path, stage: &mut crate::media::StagedImport, progres
                 return Err("媒体资产 SHA256 或 byteLength 不一致".into());
             }
             let map: Value = serde_json::from_slice(&map_bytes).map_err(|error| format!("媒体地图不是 UTF-8 JSON：{error}"))?;
-            crate::media::validate_map(&map, &stage.project_id, part, recording, &hash)?;
+            crate::media::validate_map(&map, &stage.project_id, part, recording, &hash, bundle)?;
             let reference = if bundle {
-                json!({"recordingId":recording,"mediaId":identifier,"videoSha256":hash})
+                json!({"recordingId":recording,"mediaId":identifier,"videoSha256":hash,
+                    "mapSha256":map_asset["sha256"],"recordedAtUtc":map["recordedAtUtc"],
+                    "durationMs":map["durationMs"],"chapterName":map["chapterName"],
+                    "chapterMapped":map["chapterName"].as_str().filter(|name| !name.trim().is_empty())
+                        .is_some_and(|name| map["events"].as_array().is_some_and(|events|
+                            events.iter().any(|event| event["sourceUnit"] == name)))})
             } else {
                 validate_media_owner(&map, part, assets)?;
                 json!({"recordingId":recording,"mediaId":identifier,"map":map})

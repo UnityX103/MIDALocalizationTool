@@ -7,11 +7,12 @@ import sqlite3
 import threading
 import time
 from contextlib import contextmanager
+from datetime import date
 from pathlib import Path
 from uuid import uuid4
 
 from package_io import (CHUNK_BYTES, MAX_ENTRY_BYTES, MAX_VIDEO_BYTES, MAX_ZIP_BYTES, PREVIEW_BUNDLE, VIDEO_ONLY,
-                        parse_json, read_package, valid_text)
+                        RECORDING_UUID, parse_json, part_asset_path, read_package, valid_hash, valid_text)
 
 
 class MediaError(ValueError):
@@ -26,6 +27,65 @@ def opaque_id(value):
 
 def media_suffixes(record):
     return ('.mp4',) if record.get('mode') == VIDEO_ONLY else ('.mp4', '.json')
+
+
+def recording_time(value):
+    if not isinstance(value, str):
+        return None
+    match = re.fullmatch(r'([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})\.([0-9]{7})Z', value)
+    if not match:
+        return None
+    year, month, day, hour, minute, second, _ = map(int, match.groups())
+    try:
+        date(year, month, day)
+    except ValueError:
+        return None
+    return value if hour < 24 and minute < 60 and second < 60 else None
+
+
+def recording_plan(project_id, candidates, existing, known_pairs):
+    plan = []
+    for part, candidate in sorted(candidates.items()):
+        records = [record for record in existing
+                   if record['projectId'] == project_id and record['partName'] == part
+                   and record['mode'] != VIDEO_ONLY]
+        current = next((record for record in records if record.get('activeRecording')), None)
+        legacy = max(records, key=lambda record: (recording_time(record.get('recordedAtUtc')) or '',
+                                                  record['recordingId'], record['videoSha256']), default=None)
+        baseline = current or legacy
+        if candidate.get('mode') == VIDEO_ONLY:
+            plan.append({'partName': part, 'action': 'archive'})
+            continue
+        identity = (candidate['sha256'], candidate['mapSha256'])
+        known = known_pairs.get((part, candidate['recordingId']))
+        if ((known is not None and known != identity) or any(record['recordingId'] == candidate['recordingId']
+                and (record['videoSha256'], record['mapSha256']) != identity for record in records)):
+            raise MediaError(f'{part} 的录制 ID 已存在，但视频或映射内容不同', 409)
+        timestamp = recording_time(candidate.get('recordedAtUtc'))
+        previous = recording_time(baseline.get('recordedAtUtc')) if baseline else None
+        legacy_tie = not current and baseline and any(
+            record['recordingId'] != baseline['recordingId']
+            and recording_time(record.get('recordedAtUtc')) == previous for record in records)
+        same = baseline and baseline['recordingId'] == candidate['recordingId'] and not legacy_tie
+        could_choose = False
+        if same:
+            action = 'reuse' if current and current.get('available', True) else 'activate'
+        elif not baseline:
+            action = 'activate' if timestamp else 'archive'
+        elif previous and (not timestamp or timestamp < previous):
+            action = 'older'
+        elif timestamp and (not previous or timestamp > previous):
+            action = 'replace'
+        else:
+            action, could_choose = 'ambiguous', True
+        item = {'partName': part, 'action': action}
+        if baseline:
+            item.update(currentRecordingId=baseline['recordingId'], currentVideoSha256=baseline['videoSha256'],
+                        currentMapSha256=baseline['mapSha256'], currentTimeKnown=previous is not None)
+        if could_choose:
+            item['canReplace'] = True
+        plan.append(item)
+    return plan
 
 
 def sync_directory(path):
@@ -95,6 +155,22 @@ class MediaStore:
                 CREATE TABLE IF NOT EXISTS garbage (
                     media_id TEXT PRIMARY KEY, token TEXT NOT NULL,
                     project_id TEXT NOT NULL, part_name TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS active_recordings (
+                    project_id TEXT NOT NULL, part_name TEXT NOT NULL, media_id TEXT NOT NULL UNIQUE,
+                    PRIMARY KEY (project_id, part_name)
+                );
+                CREATE TABLE IF NOT EXISTS recording_pins (
+                    project_id TEXT NOT NULL, part_name TEXT NOT NULL, recording_id TEXT NOT NULL, sha256 TEXT NOT NULL,
+                    PRIMARY KEY (project_id, part_name, recording_id, sha256)
+                );
+                CREATE TABLE IF NOT EXISTS published_bundles (
+                    token TEXT PRIMARY KEY, project_id TEXT NOT NULL, selection TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS recording_pairs (
+                    project_id TEXT NOT NULL, part_name TEXT NOT NULL, recording_id TEXT NOT NULL,
+                    video_sha256 TEXT NOT NULL, map_sha256 TEXT NOT NULL,
+                    PRIMARY KEY (project_id, part_name, recording_id)
                 );
             ''')
             columns = {row['name'] for row in database.execute('PRAGMA table_info(imports)')}
@@ -200,7 +276,9 @@ class MediaStore:
                 else:
                     map_bytes = self.staged_path(token, media_id, '.json').read_bytes()
                     record.update(sha256=preview['map']['videoSha256'], mapSha256=hashlib.sha256(map_bytes).hexdigest(),
-                                  mapByteLength=len(map_bytes))
+                                  mapByteLength=len(map_bytes), recordedAtUtc=preview['map'].get('recordedAtUtc'),
+                                  chapterMapped=bool(preview['map'].get('chapterName') and any(
+                                      e.get('sourceUnit') == preview['map']['chapterName'] for e in preview['map']['events'])))
                 records[part_name] = record
                 for suffix in media_suffixes(record):
                     path = self.staged_path(token, media_id, suffix)
@@ -335,6 +413,119 @@ class MediaStore:
             return False
         except (OSError, MediaError):
             return True
+
+    def preview_recordings(self, source, token, project_id, legacy):
+        with source.locked() as incoming, self.locked() as database:
+            row = source.get_import(incoming, token)
+            if row['state'] != 'staged' or row['project_id'] != project_id or not row['preview_bundle']:
+                raise MediaError('视频导入不存在或项目身份不一致', 409)
+            return recording_plan(project_id, json.loads(row['records']),
+                                  self.recordings(database, project_id, '') + legacy, self.known_pairs(database, project_id))
+
+    def known_pairs(self, database, project_id):
+        return {(row['part_name'], row['recording_id']): (row['video_sha256'], row['map_sha256'])
+                for row in database.execute('SELECT * FROM recording_pairs WHERE project_id=?', (project_id,))}
+
+    def pin_recordings(self, identities):
+        if not isinstance(identities, list) or len(identities) > 100:
+            raise MediaError('录像标注身份无效')
+        for identity in identities:
+            if (not isinstance(identity, list) or len(identity) != 4 or not valid_text(identity[0])
+                    or not isinstance(identity[2], str)
+                    or not RECORDING_UUID.fullmatch(identity[2]) or not valid_hash(identity[3])):
+                raise MediaError('录像标注身份无效')
+            part_asset_path(identity[1])
+        with self.locked() as database:
+            database.executemany('INSERT OR IGNORE INTO recording_pins VALUES (?,?,?,?)', identities)
+            database.commit()
+
+    def publish_recordings(self, source, token, project_id, plan, override, legacy):
+        with source.locked() as incoming, self.locked() as database:
+            selection = json.dumps([plan, sorted(override)], sort_keys=True)
+            published = database.execute('SELECT project_id,selection FROM published_bundles WHERE token=?', (token,)).fetchone()
+            if published:
+                if (published['project_id'], published['selection']) != (project_id, selection):
+                    raise MediaError('此视频导入已完成，不能更改确认范围', 409)
+                return {'status': 'committed', 'cleanupPending': False}
+            row = source.get_import(incoming, token)
+            if row['state'] != 'staged' or row['project_id'] != project_id or not row['preview_bundle']:
+                raise MediaError('视频导入不存在或项目身份不一致', 409)
+            candidates = json.loads(row['records'])
+            shared = self.recordings(database, project_id, '')
+            actual = recording_plan(project_id, candidates, shared + legacy, self.known_pairs(database, project_id))
+            if actual != plan or not set(override) <= {item['partName'] for item in actual if item.get('canReplace')}:
+                raise MediaError('录制状态已变化，请重新导入并确认', 409)
+            moves = []
+            try:
+                database.execute('BEGIN IMMEDIATE')
+                for item in actual:
+                    part, action = item['partName'], item['action']
+                    if action in ('reuse', 'older') or action == 'ambiguous' and part not in override:
+                        continue
+                    record = dict(candidates[part], partName=part)
+                    active = action != 'archive'
+                    duplicate = next((existing for existing in shared if existing['partName'] == part
+                                      and existing['recordingId'] == record['recordingId']
+                                      and existing['videoSha256'] == record['sha256']
+                                      and (record.get('mode') == VIDEO_ONLY) == (existing['mode'] == VIDEO_ONLY)
+                                      and (record.get('mode') == VIDEO_ONLY or existing['mapSha256'] == record['mapSha256'])
+                                      and existing.get('available', True)), None)
+                    if duplicate:
+                        media_id = duplicate['mediaId']
+                    else:
+                        media_id = record['mediaId']
+                        paths = {suffix: source.staged_path(token, media_id, suffix) for suffix in media_suffixes(record)}
+                        self.verify_record(record, paths)
+                        for suffix, path in paths.items():
+                            target = self.object_path(media_id, suffix)
+                            if target.exists():
+                                raise MediaError('媒体目标已存在', 409)
+                            path.replace(target)
+                            moves.append((target, path))
+                        # Only newly installed active objects can be retired by this mechanism.
+                        record['managedActive'] = active
+                        key = f"{part}:{record['recordingId']}:{record['sha256']}"
+                        database.execute('INSERT INTO current_parts VALUES (?,?,?,?,?,?)',
+                                         (project_id, key + ':' + media_id, 1, token, media_id, json.dumps(record)))
+                    if active:
+                        old = database.execute('SELECT media_id FROM active_recordings WHERE project_id=? AND part_name=?',
+                                               (project_id, part)).fetchone()
+                        database.execute('INSERT OR REPLACE INTO active_recordings VALUES (?,?,?)', (project_id, part, media_id))
+                        if old and old['media_id'] != media_id:
+                            self.retire_recording(database, old['media_id'], token, project_id, part)
+                    if record.get('mode') != VIDEO_ONLY:
+                        database.execute('INSERT OR IGNORE INTO recording_pairs VALUES (?,?,?,?,?)',
+                                         (project_id, part, record['recordingId'], record['sha256'], record['mapSha256']))
+                sync_directory(self.objects)
+                sync_directory(source.stage_directory(token))
+                database.execute('INSERT INTO published_bundles VALUES (?,?,?)', (token, project_id, selection))
+                database.commit()
+            except BaseException:
+                database.rollback()
+                for target, path in reversed(moves):
+                    target.replace(path)
+                raise
+            # The active index and published receipt are already durable.
+            pending = False
+            try:
+                incoming.execute("UPDATE imports SET state='discarded' WHERE token=?", (token,))
+                incoming.commit()
+                pending = self.cleanup_garbage(database, token)
+            except (OSError, sqlite3.Error):
+                pending = True
+            pending = source.cleanup_stage(token) or pending
+            return {'status': 'committed', 'cleanupPending': pending}
+
+    def retire_recording(self, database, media_id, token, project_id, part):
+        row = database.execute('SELECT record FROM current_parts WHERE media_id=?', (media_id,)).fetchone()
+        if not row:
+            return
+        record = json.loads(row['record'])
+        pinned = database.execute('SELECT 1 FROM recording_pins WHERE project_id=? AND part_name=? AND recording_id=? AND sha256=?',
+                                  (project_id, part, record['recordingId'], record['sha256'])).fetchone()
+        if record.get('managedActive') and not record.get('chapterMapped') and not pinned:
+            database.execute('DELETE FROM current_parts WHERE media_id=?', (media_id,))
+            database.execute('INSERT OR IGNORE INTO garbage VALUES (?,?,?,?)', (media_id, token, project_id, part))
 
     def commit(self, token, project_id):
         if not valid_text(project_id):
@@ -493,25 +684,34 @@ class MediaStore:
 
     def list_recordings(self, project_id, space):
         with self.locked() as database:
-            query = 'SELECT project_id,part_name,media_id,record FROM current_parts WHERE media_id IS NOT NULL'
-            rows = (database.execute(query) if project_id is None else
-                    database.execute(query + ' AND project_id=?', (project_id,)))
-            result = []
-            for row in rows:
-                try:
-                    record, _ = self.current_record(database, row['media_id'])
-                    mapping = self.recording_map(record) or {}
-                except (ValueError, OSError):
+            return self.recordings(database, project_id, space)
+
+    def recordings(self, database, project_id, space):
+        query = ('SELECT p.*, a.media_id IS NOT NULL AS active FROM current_parts p '
+                 'LEFT JOIN active_recordings a ON p.media_id=a.media_id WHERE p.media_id IS NOT NULL')
+        rows = (database.execute(query) if project_id is None else
+                database.execute(query + ' AND p.project_id=?', (project_id,)))
+        result = []
+        for row in rows:
+            available = True
+            try:
+                record, _ = self.current_record(database, row['media_id'])
+                mapping = self.recording_map(record) or {}
+            except (ValueError, OSError):
+                if not row['active']:
                     continue
-                chapter = mapping.get('chapterName')
-                result.append({'projectId': row['project_id'], 'partName': record.get('partName', row['part_name']),
-                               'mediaId': record['mediaId'], 'recordingId': record['recordingId'],
-                               'videoSha256': record['sha256'], 'mode': record.get('mode', 'mapped'),
-                               'durationMs': mapping.get('durationMs'), 'recordedAtUtc': mapping.get('recordedAtUtc'),
-                               'chapterName': chapter, 'chapterMapped': bool(chapter and any(
-                                   event.get('sourceUnit') == chapter for event in mapping.get('events', []))),
-                               'spaceId': space, 'shared': self.library, 'displayName': record.get('displayName')})
-            return result
+                record, mapping, available = json.loads(row['record']), {}, False
+            chapter = mapping.get('chapterName')
+            result.append({'projectId': row['project_id'], 'partName': record.get('partName', row['part_name']),
+                           'mediaId': record['mediaId'], 'recordingId': record['recordingId'],
+                           'videoSha256': record['sha256'], 'mapSha256': record.get('mapSha256'),
+                           'mode': record.get('mode', 'mapped'), 'available': available, 'activeRecording': bool(row['active']),
+                           'durationMs': mapping.get('durationMs'),
+                           'recordedAtUtc': mapping.get('recordedAtUtc', record.get('recordedAtUtc')),
+                           'chapterName': chapter, 'chapterMapped': bool(chapter and any(
+                               event.get('sourceUnit') == chapter for event in mapping.get('events', []))),
+                           'spaceId': space, 'shared': self.library, 'displayName': record.get('displayName')})
+        return result
 
     def info(self, identity):
         if not isinstance(identity, dict) or set(identity) != {'projectId', 'partName', 'recordingId', 'mediaId'}:

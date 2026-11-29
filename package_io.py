@@ -126,18 +126,6 @@ def package_names_hash(names):
     return hashlib.sha256(json.dumps(normalized, ensure_ascii=False, separators=(',', ':')).encode('utf-8')).hexdigest()
 
 
-def task_package_names(tasks):
-    names = set()
-    for task in tasks:
-        for entry in task['entries']:
-            if not isinstance(entry, dict) or not valid_text(entry.get('key')):
-                raise ValueError('词条标识无效')
-            key = entry['key']
-            separator = key.rfind('_')
-            names.add(key[:separator] if separator > 0 else key)
-    return names
-
-
 def unit_metadata(value):
     if not isinstance(value, dict):
         raise ValueError('本地化单元结构无效')
@@ -198,7 +186,7 @@ def validate_media_owner(mapping, part_name, dialogue_assets):
             raise ValueError('章节声明的媒体缺少匹配 chapterName 和 sourceUnit 的真实事件')
 
 
-def validate_map(mapping, project_id, part_name, recording_id, video_hash, packages):
+def validate_map(mapping, project_id, part_name, recording_id, video_hash, independent=False):
     fields = {'format', 'formatVersion', 'projectId', 'partName', 'recordingId',
               'hashAlgorithmVersion', 'catalogHash', 'recordedPackagesHash', 'packageNames',
               'recordedPackageNames', 'videoSha256', 'durationMs', 'frameRate', 'events'}
@@ -222,13 +210,13 @@ def validate_map(mapping, project_id, part_name, recording_id, video_hash, packa
     for field, hash_field in (('packageNames', 'catalogHash'), ('recordedPackageNames', 'recordedPackagesHash')):
         names = mapping[field]
         if (not isinstance(names, list) or len(names) > 100000
-                or not all(valid_text(name) for name in names)
+                or not all(valid_text(name) for name in names) or independent and len(set(names)) != len(names)
                 or not valid_hash(mapping[hash_field]) or package_names_hash(names) != mapping[hash_field]):
             raise ValueError('预览包名列表或哈希无效：' + field)
     catalog = set(mapping['packageNames'])
     recorded = set(mapping['recordedPackageNames'])
-    if (packages is not None and catalog != set(packages)) or not recorded <= catalog:
-        raise ValueError('预览目录与所选任务包名不一致，或录制包不属于目录：' + part_name)
+    if not recorded <= catalog:
+        raise ValueError('录制包不属于原始录制目录：' + part_name)
     events = mapping['events']
     if not isinstance(events, list) or len(events) > 100000:
         raise ValueError('预览事件列表无效或超过上限')
@@ -242,6 +230,8 @@ def validate_map(mapping, project_id, part_name, recording_id, video_hash, packa
         source = event.get('sourceUnit')
         if source is not None and (not isinstance(source, str) or source.strip() and not valid_text(source)):
             raise ValueError('预览事件 sourceUnit 必须是文本或空值')
+        if independent and source and source.strip() and source not in (part_name, mapping.get('chapterName')):
+            raise ValueError('预览事件不属于录像片段或章节')
         name, frame, time_ms = event['packageName'], event['frame'], event['timeMs']
         if (not valid_text(name) or name not in recorded
                 or not valid_integer(event['occurrence'], 1)
@@ -527,11 +517,9 @@ def read_package(source, media_directory, progress=lambda fraction, phase: None)
             if digest != map_asset['sha256']:
                 raise ValueError('映射哈希校验失败：' + part_name)
             mapping = parse_json(content.decode('utf-8'))
-            # Chapter recordings can contain source units whose dialogue JSON is not in this ZIP.
-            has_chapter = isinstance(mapping, dict) and isinstance(mapping.get('chapterName'), str) and mapping['chapterName'].strip()
-            packages = (task_package_names(tasks_by_part[part_name])
-                        if part_name in tasks_by_part and not has_chapter else None)
-            validate_map(mapping, manifest['projectId'], part_name, video['recordingId'], video['sha256'], packages)
+            # A stale recording keeps its own catalog. Its owner and event timing
+            # are validated independently from the current translation tasks.
+            validate_map(mapping, manifest['projectId'], part_name, video['recordingId'], video['sha256'], bundle)
             if not bundle:
                 validate_media_owner(mapping, part_name, dialogue_assets)
             (media_directory / (media_id + '.json')).write_bytes(content)
