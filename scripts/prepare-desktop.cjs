@@ -12,6 +12,8 @@ fs.mkdirSync(path.join(destination, 'vendor'), { recursive: true });
 fs.copyFileSync(path.join(root, 'node_modules/exceljs/dist/exceljs.min.js'), path.join(destination, 'vendor/exceljs.min.js'));
 fs.copyFileSync(path.join(root, 'node_modules/exceljs/LICENSE'), path.join(destination, 'vendor/exceljs.LICENSE'));
 fs.copyFileSync(path.join(root, 'preview-player.js'), path.join(destination, 'preview-player.js'));
+for (const file of ['fgui-preview.js', 'translation-issues.js']) fs.copyFileSync(path.join(root, file), path.join(destination, file));
+fs.cpSync(path.join(root, 'fgui-assets'), path.join(destination, 'fgui-assets'), { recursive: true });
 fs.copyFileSync(path.join(root, 'app-icon.svg'), path.join(destination, 'app-icon.svg'));
 fs.copyFileSync(path.join(root, 'import-worker.js'), path.join(destination, 'import-worker.js'));
 fs.copyFileSync(path.join(root, 'LICENSE-UNICODE.txt'), path.join(destination, 'LICENSE-UNICODE.txt'));

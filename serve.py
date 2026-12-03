@@ -278,11 +278,15 @@ class EditorHandler(BaseHTTPRequestHandler):
                 self.reply(200, (ROOT / 'node_modules/exceljs/dist/exceljs.min.js').read_bytes(), 'text/javascript; charset=utf-8')
             except FileNotFoundError:
                 self.reply(404, {'error': 'Excel 组件未安装，请先运行 npm ci'})
-        elif path in ('/tutorial.js', '/tutorial-media.js', '/diagnostics.js', '/feedback.js', '/workspace-store.js', '/workload.js', '/translation-json.js', '/excel-export.js', '/preview-player.js', '/import-worker.js'):
+        elif path in ('/tutorial.js', '/tutorial-media.js', '/diagnostics.js', '/feedback.js', '/workspace-store.js', '/workload.js', '/translation-json.js', '/excel-export.js', '/preview-player.js', '/import-worker.js', '/translation-issues.js', '/fgui-preview.js', '/fgui-assets/data.js'):
             try:
                 self.reply(200, (ROOT / path[1:]).read_bytes(), 'text/javascript; charset=utf-8')
             except FileNotFoundError:
                 self.reply(404, {'error': '脚本不存在'})
+        elif path in ('/fgui-assets/en.woff2', '/fgui-assets/tc.woff2'):
+            self.reply(200, (ROOT / path[1:]).read_bytes(), 'font/woff2')
+        elif path in ('/fgui-assets/portrait.png', '/fgui-assets/portraitFrame.png', '/fgui-assets/nameBar.png', '/fgui-assets/nameFrame.png', '/fgui-assets/triangle.png'):
+            self.reply(200, (ROOT / path[1:]).read_bytes(), 'image/png')
         elif path == '/api/info':
             self.reply(200, {'localExport': True, 'previewMedia': True, 'outputDirectory': str(self.server.output_directory)})
         else:

@@ -1,0 +1,233 @@
+'use strict';
+const LocalizationFguiPreview=(()=>{
+const evidence=LocalizationFguiAssets;
+const canvas=document.createElement('canvas');
+const context=canvas.getContext('2d');
+const status=document.createElement('div');
+const panel=document.createElement('section');
+const artwork={};
+const float=Math.fround;
+const gutter=2;
+const cropTop=724;
+const profile=evidence.layout;
+const nativeIndexes=Object.fromEntries(Object.entries(evidence.fonts).map(([language,font])=>
+  [language,new Map(Array.from(font.metrics.chars,(char,index)=>[char,index]))]));
+let assets,active,frame=null;
+canvas.width=evidence.bottomMask.designWidth;
+canvas.height=evidence.bottomMask.designHeight-cropTop;
+canvas.setAttribute('role','img');
+status.className='fgui-status';
+panel.className='fgui-preview';
+panel.setAttribute('aria-label','FGUI 底部对话预览');
+panel.append(canvas,status);
+
+function roundEven(value) {
+  const floor = Math.floor(value);
+  return value - floor === 0.5 ? floor + (floor % 2) : Math.round(value);
+}
+
+function hasGlyph(language, char) {
+  const code = char.codePointAt(0);
+  return evidence.fonts[language].cmap.some(([first, last]) => code >= first && code <= last);
+}
+
+function measureGlyph(language, char, size, substitutions) {
+  const drawn = char === "\t" ? " " : char;
+  const other = language === "en" ? "tc" : "en";
+  const usedFont = hasGlyph(language, drawn) ? language : hasGlyph(other, drawn) ? other : "";
+  if (usedFont !== language) substitutions.add(drawn);
+  const cssFont = usedFont ? `${size}px Mida-${usedFont}` : `${size}px sans-serif`;
+  const native = evidence.fonts[language].metrics.advances[size - 1]?.[nativeIndexes[language].get(drawn)];
+  context.font = cssFont;
+  const width = native ?? Math.round(context.measureText(drawn).width);
+  return {char, cssFont, supported: width >= 0, width: Math.max(0, width) * (char === "\t" ? 4 : 1)};
+}
+
+function measureText(input, language, scale, profile) {
+  const nominal = profile.size;
+  const frameWidth = profile.mainW;
+  const frameHeight = profile.mainH;
+  const wrapWidth = frameWidth - 2 * gutter;
+  const glyphSize = Math.max(1, Math.floor(float(nominal * scale)));
+  const lineHeight = roundEven(float(1.25 * glyphSize));
+  if (!input) {
+    const line = {charIndex:0, charCount:0, height:lineHeight, width:0, y:gutter + Math.max(0, Math.trunc((frameHeight - lineHeight) / 2)),
+      baseline:0, text:"", glyphs:[]};
+    return {input, scale, glyphSize, lines:[line], width:0, height:0, substitutions:[], overflow:false};
+  }
+  const lineSpacing = float((profile.spacing - 1) * scale);
+  const substitutions = new Set();
+  const glyphCache = new Map();
+  const lines = [];
+  let characters = [];
+  let x = 0;
+  let y = gutter;
+  let wordLength = 0;
+  let wordPossible = false;
+  let charIndex = 0;
+
+  function finishLine(count, includeTrailingSpace = false) {
+    const measured = characters.slice(0, count);
+    const glyphs = characters.slice(0, count + Number(includeTrailingSpace));
+    const hasGlyphs = measured.some(entry => entry.supported);
+    const height = hasGlyphs ? lineHeight : (lines.at(-1)?.height ?? nominal);
+    const width = measured.reduce((sum, entry) => sum + entry.width, 0);
+    const charCount = glyphs.reduce((sum, entry) => sum + entry.char.length, 0);
+    lines.push({charIndex, charCount, height, width, y, baseline: hasGlyphs ? glyphSize : 0,
+      text: glyphs.map(entry => entry.char).join(""), glyphs});
+    y = Math.max(gutter, float(y + float(height + lineSpacing)));
+    charIndex += charCount;
+    characters = characters.slice(glyphs.length);
+    x = characters.reduce((sum, entry) => sum + entry.width, 0);
+    wordPossible = false;
+  }
+
+  for (const char of input) {
+    if (char === "\n" || char === "\0") {
+      characters.push({char, width:0, supported:false});
+      wordPossible = false;
+      if (char === "\n") {
+        finishLine(characters.length);
+        continue;
+      }
+    } else {
+      if (!glyphCache.has(char)) glyphCache.set(char, measureGlyph(language, char, glyphSize, substitutions));
+      const entry = glyphCache.get(char);
+      characters.push(entry);
+      x += entry.width;
+      if (!entry.supported) wordPossible = false;
+      else if (/\s/u.test(char)) {
+        wordLength = 0;
+        wordPossible = true;
+      } else if (wordPossible && /^[a-z0-9."' ]$/i.test(char)) wordLength++;
+      else wordPossible = false;
+    }
+
+    if (x > wrapWidth) {
+      if (wordPossible && wordLength < 20 && characters.length > 2) {
+        finishLine(characters.length - wordLength - 1, true);
+      } else {
+        finishLine(Math.max(1, characters.length - 1));
+      }
+    }
+  }
+
+  finishLine(characters.length);
+  const innerWidth = lines.reduce((width, line) => Math.max(width, line.width), 0);
+  const last = lines.at(-1);
+  const width = innerWidth ? roundEven(innerWidth + 2 * gutter) : 0;
+  const height = roundEven(float(float(last.y + last.height) + gutter));
+  const offsetY = Math.trunc(Math.max(0, frameHeight - height) / 2);
+  for (const line of lines) line.y = float(line.y + offsetY);
+  return {input, scale, glyphSize, lines, width, height, substitutions: [...substitutions],
+    overflow: width > frameWidth || height > frameHeight};
+}
+
+function fitText(input, language, profile) {
+  const nominal = profile.size;
+  const frameWidth = profile.mainW;
+  const frameHeight = profile.mainH;
+  const normalized = input.replace(/\r\n?/g, "\n").replaceAll("\\n", "\n");
+  let layout = measureText(normalized, language, 1, profile);
+  if (layout.lines.length > 1 && layout.height > frameHeight) {
+    let low = 0;
+    let high = nominal;
+    let scale = float(Math.sqrt(float(frameHeight / layout.height)));
+    let size = Math.floor(float(scale * nominal));
+    while (true) {
+      layout = measureText(normalized, language, scale, profile);
+      if (layout.overflow) high = size;
+      else low = size;
+      if (!(high - low > 1 || (high !== low && size === high))) break;
+      size = low + Math.floor((high - low) / 2);
+      scale = float(size / nominal);
+    }
+  } else if (layout.width > frameWidth) {
+    const scale = float(frameWidth / layout.width);
+    layout = measureText(normalized, language, scale, profile);
+    if (layout.width > frameWidth)
+      layout = measureText(normalized, language, float((Math.floor(float(nominal * scale)) - 1) / nominal), profile);
+  }
+  return layout;
+}
+
+function drawSpeaker(cropTop) {
+  const profile = evidence.profile;
+  context.drawImage(artwork.nameBar, profile.speakerX + profile.barX, profile.speakerY + profile.barY - cropTop,
+    profile.barW, profile.barH);
+  const nameImage = evidence.sprites.nameFrame;
+  const nameScale = profile.nameClipW / nameImage.origX;
+  context.drawImage(artwork.nameFrame, profile.speakerX + profile.nameLoaderX + profile.nameLoaderW - profile.nameClipW + nameImage.offX * nameScale,
+    profile.speakerY + profile.nameLoaderY - cropTop + profile.nameMovieY + nameImage.offY * nameScale,
+    nameImage.regionW * nameScale, nameImage.regionH * nameScale);
+  const portraitSize = evidence.sprites.portrait.origX * profile.portraitScale;
+  context.drawImage(artwork.portrait, profile.portraitX, profile.portraitY - cropTop, portraitSize, portraitSize);
+  context.drawImage(artwork.portraitFrame, profile.portraitX, profile.portraitY - cropTop, portraitSize, portraitSize);
+}
+
+function drawText(target, layout, left, top, frameWidth) {
+  target.fillStyle = "#ccc";
+  target.textBaseline = "alphabetic";
+  target.fontKerning = "none";
+  for (const line of layout.lines) {
+    let position = left + gutter + Math.max(0, Math.trunc((frameWidth - 2 * gutter - line.width) / 2));
+    for (const glyph of line.glyphs) {
+      if (glyph.supported && glyph.char !== "\t") {
+        target.font = glyph.cssFont;
+        target.fillText(glyph.char, position, top + line.y + line.baseline);
+      }
+      position += glyph.width;
+    }
+  }
+}
+
+function render(){
+  frame=null;
+  if(!panel.isConnected||!active)return;
+  const {input,language}=active;
+  const layout=fitText(input.value,language,profile);
+  const mask=evidence.bottomMask;
+  context.clearRect(0,0,canvas.width,canvas.height);
+  context.fillStyle=mask.color;
+  context.fillRect(-mask.overscan,mask.top-cropTop,mask.designWidth+2*mask.overscan,mask.barHeight+mask.overscan);
+  drawSpeaker(cropTop);
+  context.drawImage(artwork.triangle,profile.triangleX,profile.triangleY-cropTop,14,16);
+  drawText(context,layout,profile.left,profile.top-cropTop,profile.mainW);
+  canvas.setAttribute('aria-label','底部对话 · '+layout.input);
+  status.classList.toggle('overflow',layout.overflow);
+  status.textContent=layout.glyphSize+' px · '+layout.lines.length+' 行'+
+    (layout.overflow?' · 文字超出字幕框，仍会绘制越界字形':'')+
+    (layout.substitutions.length?' · 部分字符使用回退字体':'');
+}
+
+function show(input,language,host){
+  if(language!=='en'&&language!=='tc')return;
+  const moved=active?.input!==input||panel.parentNode!==host;
+  active={input,language};
+  if(moved)host.append(panel);
+  if(!assets){
+    status.textContent='正在加载 FGUI 预览素材…';
+    assets=Promise.all([
+      ...Object.keys(evidence.sprites).map(async name=>{
+        const image=new Image();
+        image.src='fgui-assets/'+name+'.png';
+        await image.decode();
+        artwork[name]=image;
+      }),
+      ...['en','tc'].map(lang=>document.fonts.load('35px Mida-'+lang))
+    ]).catch(error=>{status.textContent='无法加载 FGUI 预览素材或字体。';throw error;});
+  }
+  assets.then(()=>{if(frame===null)frame=requestAnimationFrame(render);}).catch(()=>{});
+}
+
+function bind(input,language,host){
+  if(language!=='en'&&language!=='tc')return;
+  const update=()=>show(input,language,host);
+  input.addEventListener('focus',update);
+  input.addEventListener('input',update);
+  input.addEventListener('compositionend',update);
+  if(!panel.isConnected)update();
+}
+
+return {bind};
+})();
