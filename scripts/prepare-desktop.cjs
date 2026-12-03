@@ -3,6 +3,7 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const destination = path.join(root, 'dist');
 fs.mkdirSync(destination, { recursive: true });
+for (const file of ['tutorial.js', 'tutorial-media.js', 'tutorial.css']) fs.rmSync(path.join(destination, file), { force: true });
 fs.copyFileSync(path.join(root, 'prototype.html'), path.join(destination, 'index.html'));
 fs.copyFileSync(path.join(root, 'workspace-store.js'), path.join(destination, 'workspace-store.js'));
 fs.copyFileSync(path.join(root, 'workload.js'), path.join(destination, 'workload.js'));
@@ -18,4 +19,4 @@ fs.copyFileSync(path.join(root, 'app-icon.svg'), path.join(destination, 'app-ico
 fs.copyFileSync(path.join(root, 'import-worker.js'), path.join(destination, 'import-worker.js'));
 fs.copyFileSync(path.join(root, 'LICENSE-UNICODE.txt'), path.join(destination, 'LICENSE-UNICODE.txt'));
 
-for (const file of ['diagnostics.js', 'feedback.js', 'tutorial.js', 'tutorial-media.js', 'tutorial.css']) fs.copyFileSync(path.join(root,file),path.join(destination,file));
+for (const file of ['diagnostics.js', 'feedback.js']) fs.copyFileSync(path.join(root,file),path.join(destination,file));

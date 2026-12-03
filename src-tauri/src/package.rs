@@ -193,7 +193,7 @@ pub fn read_package(path: &Path, stage: &mut crate::media::StagedImport, progres
     }
     validate_metadata(&manifest)?;
     if manifest["projectId"] == "mida-editor-tutorial-v1" || manifest["tutorialOnly"] == true {
-        return Err("教程包只能在独立教程空间使用，不能导入真实工作区".into());
+        return Err("旧教程包不能导入真实工作区".into());
     }
     let assets = nonempty_array(&manifest, "assets", MAX_PARTS * 3)?;
     let version = manifest["formatVersion"].as_u64().ok_or("清单版本无效")?;

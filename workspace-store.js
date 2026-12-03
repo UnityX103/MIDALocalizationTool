@@ -5,6 +5,7 @@ function localizationUuid(){
  return hex.slice(0,8)+'-'+hex.slice(8,12)+'-'+hex.slice(12,16)+'-'+hex.slice(16,20)+'-'+hex.slice(20);
 }
 class LocalizationWorkspaceStore {
+ static legacyTutorialProjectId='mida-editor-tutorial-v1';
  static allowsEmptyTranslation(task,entry){
   return task?.sourceKind==='unity-minigame'&&task.assetProtocolVersion===1&&entry?.allowEmpty===true;
  }
@@ -20,16 +21,14 @@ class LocalizationWorkspaceStore {
   return language==='en'?entry.translationAtExport:'';
  }
  static isLegacyDemo(snapshot){return Boolean(snapshot)&&(typeof snapshot.currentProjectId!=='string'||!snapshot.currentProjectId.trim()||snapshot.fileVersion?.lineageId==='demo-task-package'||snapshot.currentPackageId==='demo-import-v1');}
- constructor(options={}){this.tutorial=options.tutorial===true;this.recoveryToken=null;this.database=null;this.revision=0;this.pendingMediaImport=null;this.pendingMediaTerminal=false;this.spaceId='';this.cacheEpoch=0;}
- get native(){return Boolean(globalThis.__TAURI__)&&!this.tutorial;}
+ constructor(){this.recoveryToken=null;this.database=null;this.revision=0;this.pendingMediaImport=null;this.pendingMediaTerminal=false;this.spaceId='';this.cacheEpoch=0;}
+ get native(){return Boolean(globalThis.__TAURI__);}
  static validSpace(value){return typeof value==='string'&&/^[a-z][a-z0-9_-]{0,31}$/.test(value);}
  storageKey(key){return this.spaceId&&key!=='cache-generation'?'space:'+this.spaceId+':'+key:key;}
  async clearAll(){
   if(this.native){await MidaDiagnostics.invoke('clear_all_cache',{confirmed:true});return;}
-  if(!this.tutorial){
   const response=await fetch('/api/cache/clear',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({confirmed:true})});
   const result=await response.json();if(!response.ok)throw new Error(result.error||'视频缓存清理失败');
-  }
   await this.open();
   await new Promise((resolve,reject)=>{
    const transaction=this.database.transaction(['workspace','backups'],'readwrite');const workspace=transaction.objectStore('workspace');const generation=workspace.get('cache-generation');
@@ -38,7 +37,6 @@ class LocalizationWorkspaceStore {
   });
  }
  async spaces(){
-  if(this.tutorial)return [];
   if(this.native)return MidaDiagnostics.invoke('workspace_spaces');
   await this.open();return new Promise((resolve,reject)=>{const transaction=this.database.transaction('workspace','readonly');const request=transaction.objectStore('workspace').getAllKeys();transaction.oncomplete=()=>resolve(request.result.filter(key=>typeof key==='string'&&/^space:[a-z][a-z0-9_-]{0,31}:current$/.test(key)).map(key=>key.split(':')[1]));transaction.onabort=()=>reject(transaction.error);});
  }
@@ -48,14 +46,12 @@ class LocalizationWorkspaceStore {
   this._mediaClient=id;return id;
  }
  async reconcileMedia(){
-  if(this.tutorial)return;
   if(this.native)return;
   await this.open();const records=await new Promise((resolve,reject)=>{const tx=this.database.transaction('workspace','readonly'),ws=tx.objectStore('workspace'),keys=ws.getAllKeys();const records=[];keys.onsuccess=()=>{for(const key of keys.result)if(typeof key==='string'&&(key==='current'||key.endsWith(':current')||key.includes('recovery:'))){const request=ws.get(key);request.onsuccess=()=>records.push({key,record:request.result});}};tx.oncomplete=()=>resolve(records);tx.onabort=()=>reject(tx.error);});
   const spaces=new Map([['',[]]]);for(const {key,record} of records){const space=key.startsWith('space:')?key.split(':')[1]:'';if(!spaces.has(space))spaces.set(space,[]);const token=record?.snapshot?.mediaImportPending?.token;if(token)spaces.get(space).push(token);}
   for(const [space,tokens] of spaces){const store=new LocalizationWorkspaceStore();store.spaceId=space;await store.mediaRequest('reconcile',{owner:LocalizationWorkspaceStore.mediaClient(),tokens:[...new Set(tokens)]});}
  }
  async mediaRequest(action,payload){
-  if(this.tutorial)throw new Error('教程媒体与真实媒体缓存独立');
   const response=await fetch('/api/media/'+action,{method:'POST',headers:{'Content-Type':'application/json','X-Localization-Space':this.spaceId},body:JSON.stringify(payload),signal:AbortSignal.timeout(30000)});
   const result=await response.json();if(!response.ok){const error=new Error(result.error||'预览视频处理失败');error.status=response.status;throw error;}if(result.url&&this.spaceId)result.url+='?space='+encodeURIComponent(this.spaceId);return result;
  }
@@ -68,7 +64,7 @@ class LocalizationWorkspaceStore {
  async open(){
   if(this.database)return;
   this.database=await new Promise((resolve,reject)=>{
-   const request=indexedDB.open(this.tutorial?'mida-localization-editor-tutorial':'mida-localization-editor-workspace',1);
+   const request=indexedDB.open('mida-localization-editor-workspace',1);
    request.onupgradeneeded=()=>{request.result.createObjectStore('workspace');request.result.createObjectStore('backups');};
    request.onerror=()=>reject(request.error);
    request.onblocked=()=>reject(new Error('本地存储被其他页面占用，请关闭其他编辑器页面后重试'));
@@ -158,7 +154,7 @@ class LocalizationWorkspaceStore {
   });
   this.revision=result.revision;return result;
  }
- async load(){let mediaWarning=null;if(!this.native)try{await this.reconcileMedia();}catch(error){mediaWarning='媒体暂存核对未完成：'+error.message;}this.cacheEpoch=this.native?await MidaDiagnostics.invoke('workspace_cache_epoch'):(await this.read('workspace','cache-generation'))||0;const record=await this.expandRecord(await this.read('workspace','current'));if(record&&(!Number.isSafeInteger(record.revision)||record.revision<1))throw new Error('存档保存版本无效，请从备份恢复');await this.loadArchives(record?.snapshot);this.revision=record?.revision||0;this.pendingMediaImport=null;this.pendingMediaTerminal=false;if(LocalizationWorkspaceStore.isLegacyDemo(record?.snapshot))return null;if(record&&this.tutorial!==Boolean(record.snapshot.currentProjectId==='mida-editor-tutorial-v1'))throw new Error('教程包与真实工作空间不能混用');if(record&&mediaWarning)record.mediaWarning=mediaWarning;if(!this.native&&record){this.pendingMediaImport=record.snapshot.mediaImportPending||null;return this.finishMediaImport(record);}return record;}
+ async load(){let mediaWarning=null;if(!this.native)try{await this.reconcileMedia();}catch(error){mediaWarning='媒体暂存核对未完成：'+error.message;}this.cacheEpoch=this.native?await MidaDiagnostics.invoke('workspace_cache_epoch'):(await this.read('workspace','cache-generation'))||0;const record=await this.expandRecord(await this.read('workspace','current'));if(record&&(!Number.isSafeInteger(record.revision)||record.revision<1))throw new Error('存档保存版本无效，请从备份恢复');await this.loadArchives(record?.snapshot);this.revision=record?.revision||0;this.pendingMediaImport=null;this.pendingMediaTerminal=false;if(LocalizationWorkspaceStore.isLegacyDemo(record?.snapshot))return null;if(record?.snapshot.currentProjectId===LocalizationWorkspaceStore.legacyTutorialProjectId)throw new Error('旧教程包不能导入真实工作区');if(record&&mediaWarning)record.mediaWarning=mediaWarning;if(!this.native&&record){this.pendingMediaImport=record.snapshot.mediaImportPending||null;return this.finishMediaImport(record);}return record;}
  async history(){
   if(this.native)return this.read('workspace','history');
   await this.open();const keys=await new Promise((resolve,reject)=>{const tx=this.database.transaction('backups','readonly'),request=tx.objectStore('backups').getAllKeys();tx.oncomplete=()=>resolve(request.result);tx.onabort=()=>reject(tx.error);});
@@ -203,7 +199,7 @@ class LocalizationWorkspaceStore {
   return {current:expanded||current,history:await this.history()};
  }
  async recover(snapshot,extraSnapshots=[]){
-  if(this.tutorial!==Boolean(snapshot.currentProjectId==='mida-editor-tutorial-v1'))throw new Error('教程包与真实工作空间不能混用');
+  if(snapshot.currentProjectId===LocalizationWorkspaceStore.legacyTutorialProjectId)throw new Error('旧教程包不能导入真实工作区');
   LocalizationWorkspaceStore.validateCapacity(snapshot);
   if(this.native){const record=await MidaDiagnostics.invoke('workspace_recover',{snapshot,token:this.recoveryToken,spaceId:this.spaceId,expectedCacheEpoch:this.cacheEpoch});this.revision=record.revision;this.cacheEpoch=record.cacheEpoch;return record;}
   await this.open();const snapshots=[snapshot,...extraSnapshots];snapshots.forEach(LocalizationWorkspaceStore.validateCapacity);const splits=snapshots.map(value=>this.splitSnapshot(value));
@@ -229,7 +225,7 @@ class LocalizationWorkspaceStore {
 
  async backup(id){const record=await this.expandRecord(await this.read('backups',id));await this.loadArchives(record?.snapshot);return LocalizationWorkspaceStore.isLegacyDemo(record?.snapshot)?null:record;}
  async save(snapshot,backupReason=null,mediaImportToken=null){
-  if(this.tutorial!==Boolean(snapshot.currentProjectId==='mida-editor-tutorial-v1'))throw new Error('教程包与真实工作空间不能混用');
+  if(snapshot.currentProjectId===LocalizationWorkspaceStore.legacyTutorialProjectId)throw new Error('旧教程包不能导入真实工作区');
   LocalizationWorkspaceStore.validateCapacity(snapshot);
   for(const task of snapshot.tasks)for(const entry of task.entries)LocalizationWorkspaceStore.readEnglishSnapshot(entry,task.language);
   if(LocalizationWorkspaceStore.isLegacyDemo(snapshot))throw new Error('请先导入 Unity 导出的 ZIP，空白或旧示例工作区不会保存');

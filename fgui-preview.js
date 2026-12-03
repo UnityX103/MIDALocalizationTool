@@ -1,25 +1,24 @@
 'use strict';
 const LocalizationFguiPreview=(()=>{
 const evidence=LocalizationFguiAssets;
-const canvas=document.createElement('canvas');
+const canvas=document.getElementById('loc-fgui-canvas');
 const context=canvas.getContext('2d');
-const status=document.createElement('div');
-const panel=document.createElement('section');
+const panel=document.getElementById('loc-fgui-panel');
+const status=document.getElementById('loc-fgui-status');
+const trigger=document.getElementById('loc-fgui-open');
+const layoutButtons=panel.querySelectorAll('[data-fgui-layout]');
 const artwork={};
 const float=Math.fround;
 const gutter=2;
-const cropTop=724;
-const profile=evidence.layout;
+const layouts={
+  bottom:{label:'底部对话',cropTop:724,height:356},
+  top:{label:'顶部提示',cropTop:0,height:300},
+  'phone-left':{label:'手机对话',cropTop:150,height:930}
+};
 const nativeIndexes=Object.fromEntries(Object.entries(evidence.fonts).map(([language,font])=>
   [language,new Map(Array.from(font.metrics.chars,(char,index)=>[char,index]))]));
-let assets,active,frame=null;
+let assets,input=null,language,frame=null,mode='bottom';
 canvas.width=evidence.bottomMask.designWidth;
-canvas.height=evidence.bottomMask.designHeight-cropTop;
-canvas.setAttribute('role','img');
-status.className='fgui-status';
-panel.className='fgui-preview';
-panel.setAttribute('aria-label','FGUI 底部对话预览');
-panel.append(canvas,status);
 
 function roundEven(value) {
   const floor = Math.floor(value);
@@ -165,6 +164,16 @@ function drawSpeaker(cropTop) {
   context.drawImage(artwork.portraitFrame, profile.portraitX, profile.portraitY - cropTop, portraitSize, portraitSize);
 }
 
+function drawPhone(cropTop) {
+  for (const art of evidence.phoneArt) {
+    const sprite = evidence.sprites[art.key];
+    const scaleX = art.width / sprite.origX;
+    const scaleY = art.height / sprite.origY;
+    context.drawImage(artwork[art.key], art.x + sprite.offX * scaleX, art.y - cropTop + sprite.offY * scaleY,
+      sprite.regionW * scaleX, sprite.regionH * scaleY);
+  }
+}
+
 function drawText(target, layout, left, top, frameWidth) {
   target.fillStyle = "#ccc";
   target.textBaseline = "alphabetic";
@@ -183,30 +192,31 @@ function drawText(target, layout, left, top, frameWidth) {
 
 function render(){
   frame=null;
-  if(!panel.isConnected||!active)return;
-  const {input,language}=active;
+  if(panel.hidden||!input?.isConnected)return;
+  const profile=evidence.layouts[mode];
+  const {cropTop,height,label}=layouts[mode];
+  if(canvas.height!==height)canvas.height=height;
   const layout=fitText(input.value,language,profile);
   const mask=evidence.bottomMask;
   context.clearRect(0,0,canvas.width,canvas.height);
-  context.fillStyle=mask.color;
-  context.fillRect(-mask.overscan,mask.top-cropTop,mask.designWidth+2*mask.overscan,mask.barHeight+mask.overscan);
-  drawSpeaker(cropTop);
-  context.drawImage(artwork.triangle,profile.triangleX,profile.triangleY-cropTop,14,16);
+  if(mode!=='top'){
+    context.fillStyle=mask.color;
+    context.fillRect(-mask.overscan,mask.top-cropTop,mask.designWidth+2*mask.overscan,mask.barHeight+mask.overscan);
+    if(mode==='phone-left')drawPhone(cropTop);
+    drawSpeaker(cropTop);
+    context.drawImage(artwork.triangle,profile.triangleX,profile.triangleY-cropTop,14,16);
+  }
   drawText(context,layout,profile.left,profile.top-cropTop,profile.mainW);
-  canvas.setAttribute('aria-label','底部对话 · '+layout.input);
+  canvas.setAttribute('aria-label',label+' · '+layout.input);
   status.classList.toggle('overflow',layout.overflow);
   status.textContent=layout.glyphSize+' px · '+layout.lines.length+' 行'+
     (layout.overflow?' · 文字超出字幕框，仍会绘制越界字形':'')+
     (layout.substitutions.length?' · 部分字符使用回退字体':'');
 }
 
-function show(input,language,host){
-  if(language!=='en'&&language!=='tc')return;
-  const moved=active?.input!==input||panel.parentNode!==host;
-  active={input,language};
-  if(moved)host.append(panel);
+function refresh(){
+  if(panel.hidden)return;
   if(!assets){
-    status.textContent='正在加载 FGUI 预览素材…';
     assets=Promise.all([
       ...Object.keys(evidence.sprites).map(async name=>{
         const image=new Image();
@@ -215,19 +225,64 @@ function show(input,language,host){
         artwork[name]=image;
       }),
       ...['en','tc'].map(lang=>document.fonts.load('35px Mida-'+lang))
-    ]).catch(error=>{status.textContent='无法加载 FGUI 预览素材或字体。';throw error;});
+    ]);
   }
-  assets.then(()=>{if(frame===null)frame=requestAnimationFrame(render);}).catch(()=>{});
+  assets.then(()=>{
+    if(!panel.hidden&&frame===null)frame=requestAnimationFrame(render);
+  }).catch(()=>{
+    status.textContent='无法加载 FGUI 预览素材或字体。';
+    assets=null;
+  });
 }
 
-function bind(input,language,host){
-  if(language!=='en'&&language!=='tc')return;
-  const update=()=>show(input,language,host);
-  input.addEventListener('focus',update);
-  input.addEventListener('input',update);
-  input.addEventListener('compositionend',update);
-  if(!panel.isConnected)update();
+function close(){
+  panel.hidden=true;
+  trigger.setAttribute('aria-expanded','false');
+  if(frame!==null)cancelAnimationFrame(frame);
+  frame=null;
 }
 
-return {bind};
+function select(nextInput,nextLanguage){
+  if(!Object.hasOwn(evidence.fonts,nextLanguage))nextInput=null;
+  if(nextInput===input)return;
+  close();
+  input?.removeEventListener('input',refresh);
+  input?.removeEventListener('compositionend',refresh);
+  input=nextInput;
+  language=nextLanguage;
+  trigger.disabled=!input;
+  input?.addEventListener('input',refresh);
+  input?.addEventListener('compositionend',refresh);
+}
+
+function setLayout(next){
+  mode=next;
+  for(const button of layoutButtons)button.setAttribute('aria-pressed',String(button.dataset.fguiLayout===mode));
+}
+
+trigger.addEventListener('click',()=>{
+  if(!panel.hidden){close();return;}
+  if(!input?.isConnected)return;
+  setLayout('bottom');
+  canvas.removeAttribute('aria-label');
+  context.clearRect(0,0,canvas.width,canvas.height);
+  status.classList.remove('overflow');
+  status.textContent='正在加载 FGUI 预览素材…';
+  panel.hidden=false;
+  trigger.setAttribute('aria-expanded','true');
+  input.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
+  refresh();
+});
+for(const button of layoutButtons){
+  button.addEventListener('click',()=>{
+    setLayout(button.dataset.fguiLayout);
+    refresh();
+  });
+}
+document.getElementById('loc-fgui-close').addEventListener('click',()=>{
+  close();
+  trigger.focus();
+});
+
+return {select,close,get input(){return input;},get open(){return !panel.hidden;}};
 })();

@@ -271,21 +271,20 @@ class EditorHandler(BaseHTTPRequestHandler):
             self.reply(200, (ROOT / 'prototype.html').read_bytes(), 'text/html; charset=utf-8')
         elif path == '/app-icon.svg':
             self.reply(200, (ROOT / 'app-icon.svg').read_bytes(), 'image/svg+xml')
-        elif path == '/tutorial.css':
-            self.reply(200, (ROOT / 'tutorial.css').read_bytes(), 'text/css; charset=utf-8')
         elif path == '/vendor/exceljs.min.js':
             try:
                 self.reply(200, (ROOT / 'node_modules/exceljs/dist/exceljs.min.js').read_bytes(), 'text/javascript; charset=utf-8')
             except FileNotFoundError:
                 self.reply(404, {'error': 'Excel 组件未安装，请先运行 npm ci'})
-        elif path in ('/tutorial.js', '/tutorial-media.js', '/diagnostics.js', '/feedback.js', '/workspace-store.js', '/workload.js', '/translation-json.js', '/excel-export.js', '/preview-player.js', '/import-worker.js', '/translation-issues.js', '/fgui-preview.js', '/fgui-assets/data.js'):
+        elif path in ('/diagnostics.js', '/feedback.js', '/workspace-store.js', '/workload.js', '/translation-json.js', '/excel-export.js', '/preview-player.js', '/import-worker.js', '/translation-issues.js', '/fgui-preview.js', '/fgui-assets/data.js'):
             try:
                 self.reply(200, (ROOT / path[1:]).read_bytes(), 'text/javascript; charset=utf-8')
             except FileNotFoundError:
                 self.reply(404, {'error': '脚本不存在'})
         elif path in ('/fgui-assets/en.woff2', '/fgui-assets/tc.woff2'):
             self.reply(200, (ROOT / path[1:]).read_bytes(), 'font/woff2')
-        elif path in ('/fgui-assets/portrait.png', '/fgui-assets/portraitFrame.png', '/fgui-assets/nameBar.png', '/fgui-assets/nameFrame.png', '/fgui-assets/triangle.png'):
+        elif path in ('/fgui-assets/portrait.png', '/fgui-assets/portraitFrame.png', '/fgui-assets/nameBar.png', '/fgui-assets/nameFrame.png', '/fgui-assets/triangle.png',
+                      '/fgui-assets/phoneLower.png', '/fgui-assets/phoneUpper.png', '/fgui-assets/phoneScreen.png', '/fgui-assets/phoneMask.png'):
             self.reply(200, (ROOT / path[1:]).read_bytes(), 'image/png')
         elif path == '/api/info':
             self.reply(200, {'localExport': True, 'previewMedia': True, 'outputDirectory': str(self.server.output_directory)})
