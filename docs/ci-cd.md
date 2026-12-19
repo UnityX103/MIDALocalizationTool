@@ -6,7 +6,7 @@
 
 - 主仓库：<https://github.com/UnityX103/MIDALocalizationTool>，本地 remote 名 `origin`。
 - 国内镜像：<https://cnb.cool/nanzhaigame-xpy/MIDALocalizationTool>，本地 remote 名 `cnb`。更新描述先请求 GitHub，仅连接失败、超时或服务不可用时回退 CNB；已知目标版本时只接受该版本的描述。安装资源独立按 CNB → GitHub 顺序下载，两边都失败时提示等待国内节点同步，不降级到旧版本。来源、版本及签名均校验，不跨项目下载。旧客户端仍通过 CNB 升级；“关于”的仓库地址及复制操作统一指向 GitHub，历史优先读 GitHub、失败回退 CNB。
-- GitHub `main` push 和手动 workflow_dispatch：GitHub 托管 `macos-14` 构建 Apple Silicon / Intel 通用 DMG 及更新包；`windows-2022` 原生构建 x64 NSIS 安装包。不使用本机安装包，不依赖 CNB 自托管 Mac 节点。
+- GitHub `main` push 和手动 workflow_dispatch：GitHub 托管 `macos-15` 构建 Apple Silicon / Intel 通用 DMG 及更新包；`windows-2022` 原生构建 x64 NSIS 安装包。不使用本机安装包，不依赖 CNB 自托管 Mac 节点。
 - PR：同样检查并构建，但不读取签名秘密、不发布，安装包保留为 Actions 附件。
 - 每次构建产物保留 14 天。双端都成功后，新版本自动建立草稿、上传完整产物、发布正式版。同版本已发布时只保留本次 Actions 附件，不覆盖正式安装包；需要对用户发布变更必须升版。
 - CNB `main` 定时任务每 30 分钟运行，也支持 `api_trigger` 手动同步。CNB 不再构建程序，push 不触发同步，避免循环。

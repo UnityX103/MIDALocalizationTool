@@ -15,7 +15,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-14
+          - os: macos-15
             platform: mac
             bundle: src-tauri/target/universal-apple-darwin/release/bundle
           - os: windows-2022
