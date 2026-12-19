@@ -24,7 +24,9 @@ globalThis.LocalizationTranslationJson = (() => {
    }))
   })).filter(task=>task.entries.length);
   requireValue(selected.length,'当前导出范围没有词条。');
-  return {description,format,formatVersion:1,projectId,lineageId:fileVersion.lineageId,language:selected[0].language,
+  const language=selected.every(task=>task.language===selected[0].language)?selected[0].language:LocalizationWorkspaceStore.languageSpace(selected[0].language);
+  requireValue(selected.every(task=>LocalizationWorkspaceStore.matchesSpace(task.language,language)),'请选择同一语言空间的任务。');
+  return {description,format,formatVersion:1,projectId,lineageId:fileVersion.lineageId,language,
    exportedAt:new Date().toISOString(),tasks:selected};
  }
  function validateRow(row){
@@ -38,7 +40,7 @@ globalThis.LocalizationTranslationJson = (() => {
   requireValue(Array.isArray(document.tasks)&&document.tasks.length>0&&document.tasks.length<=1000,'任务列表为空或超出上限。');
   const identities=new Set();let count=0;
   for(const task of document.tasks){
-   requireValue(task&&nonempty(task.partName)&&task.language===document.language&&Number.isSafeInteger(task.taskVersion)&&task.taskVersion>0&&validContext(task.context),'任务身份、来源或版本无效。');
+   requireValue(task&&nonempty(task.partName)&&LocalizationWorkspaceStore.matchesSpace(task.language,document.language)&&Number.isSafeInteger(task.taskVersion)&&task.taskVersion>0&&validContext(task.context),'任务身份、来源或版本无效。');
    const identity=taskKey(task);requireValue(!identities.has(identity),'任务重复。');identities.add(identity);
    requireValue(Array.isArray(task.entries)&&task.entries.length>0,'词条列表为空。');
    count+=task.entries.length;requireValue(count<=maxEntries,'词条数量超出上限。');
@@ -69,7 +71,7 @@ globalThis.LocalizationTranslationJson = (() => {
  function planImport(document,projectId,fileVersion,tasks,fileName){
   validateDocument(document);
   requireValue(document.projectId===projectId&&document.lineageId===fileVersion?.lineageId,'项目或版本谱系不匹配，未导入。');
-  requireValue(tasks.length&&tasks.every(task=>task.language===document.language),'目标语言不匹配，请先切换到对应语言空间。');
+  requireValue(tasks.length&&tasks.every(task=>LocalizationWorkspaceStore.matchesSpace(task.language,document.language)),'目标语言不匹配，请先切换到对应语言空间。');
   const byTask=new Map(tasks.map(task=>[taskKey(task),{task,entries:new Map(task.entries.map(entry=>[entry.key,entry]))}]));
   const candidates=[],stats={empty:0,stale:0};
   const importedAt=new Date().toISOString();

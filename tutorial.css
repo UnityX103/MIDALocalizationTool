@@ -18,9 +18,5 @@
 #mida-loc-app .preview-targets{display:flex;flex-wrap:wrap;gap:8px;padding:8px 12px;background:var(--loc-pane);border-bottom:1px solid var(--loc-line)}
 #mida-loc-app .preview-targets button{white-space:normal;text-align:left;min-height:42px}
 #mida-loc-app .preview-targets button[aria-pressed=true]{border-color:var(--loc-green);color:var(--loc-green)}
-#mida-loc-app .tutorial-welcome{font-size:18px;line-height:1.75}
-#mida-loc-app .tutorial-welcome h3{font-size:25px;margin-bottom:12px}
-#mida-loc-app .tutorial-welcome p{margin-bottom:14px}
-#mida-loc-app .tutorial-welcome .dialogbottom{margin-top:22px}
 [hidden]{display:none!important}
 @media(max-width:600px){#mida-tutorial-panel{width:300px;padding:15px;font-size:17px}#mida-loc-app .tutorial-banner{flex-wrap:wrap}#mida-tutorial-panel h2{font-size:20px}}

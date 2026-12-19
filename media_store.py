@@ -508,6 +508,7 @@ class MediaStore:
                                'mediaId': record['mediaId'], 'recordingId': record['recordingId'],
                                'videoSha256': record['sha256'], 'mode': record.get('mode', 'mapped'),
                                'durationMs': mapping.get('durationMs'), 'recordedAtUtc': mapping.get('recordedAtUtc'),
+                               'sourceHash': mapping.get('sourceHash'), 'catalogHash': mapping.get('catalogHash'),
                                'chapterName': chapter, 'chapterMapped': bool(chapter and any(
                                    event.get('sourceUnit') == chapter for event in mapping.get('events', []))),
                                'spaceId': space, 'shared': self.library, 'displayName': record.get('displayName')})

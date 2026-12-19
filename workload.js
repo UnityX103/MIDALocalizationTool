@@ -349,12 +349,30 @@ globalThis.LocalizationWorkload = (() => {
   }
   validateLedger(next);return next;
  }
- async function makePacket(ledger,document){
+ // 一个语言空间可以同时编辑多类任务，Unity 回收入口需要各自独立的单语包。
+ function deliveryGroups(tasks){
+  const groups=new Map(),packets=[];
+  for(const task of tasks){
+   const language=task.language;
+   const kind=task.sourceKind==='unity-minigame'?'小游戏':task.partName.startsWith('场景_')?'场景':task.partName.startsWith('FGUI_')?'FGUI':'对话';
+   const key=canonical([language,kind]);
+   let group=groups.get(key);
+   if(!group||group.items.length===200){
+    group={language,kind,items:[]};
+    groups.set(key,group);packets.push(group);
+   }
+   group.items.push(task);
+  }
+  return packets;
+ }
+ async function makePacket(ledger,document,archiving=false){
   ensureCurrentLedger(ledger);
-  validateLedger(ledger);
+  validateLedger(ledger,archiving);
   const selected=new Set(document.tasks.map(task=>task.partName)),language=document.tasks[0].language;
   const records=ledger.records.filter(record=>selected.has(record.partName)&&record.language===language);
-  const previous=ledger.deliveries.at(-1),previousIds=new Set(previous?.recordIds||[]);
+  // 分包连续导出时，上一份其他来源的交付不能冲掉当前任务的增量基线。
+  const previous=ledger.deliveries.findLast(item=>item.workload.scope.language===language&&item.workload.scope.partNames.some(name=>selected.has(name)));
+  const previousIds=new Set(previous?.recordIds||[]);
   const acknowledged=new Set(ledger.acknowledgedIds);
   const sourceStarts=new Map(ledger.sources.map(source=>[canonical([source.partName,source.language]),source.startIndex]));
   const since=new Set(ledger.records.filter((record,index)=>index>=(sourceStarts.get(canonical([record.partName,record.language]))??0)).map(record=>record.id));
@@ -372,7 +390,7 @@ globalThis.LocalizationWorkload = (() => {
   const contentFingerprint=await fingerprint({...document,workload});
   let delivery=previous,isNew=false;
   if(!delivery||delivery.fingerprint!==contentFingerprint){
-   requireValue(ledger.deliveries.length<10000,'交付历史已达上限，请先归档');
+   requireValue(ledger.deliveries.length<(archiving?10015:10000),'交付历史已达上限，请先归档');
    const revision=Math.max(0,...ledger.deliveries.map(item=>item.revision))+1;
    delivery={id:localizationUuid(),ledgerId:ledger.id,revision,previousId:previous?.id||null,exportedAt:new Date().toISOString(),fileRevision:Math.max(document.fileVersion.revision,...ledger.deliveries.map(item=>item.fileRevision))+1,fingerprint:contentFingerprint,recordIds:records.map(record=>record.id),workload:summary(workload)};
    isNew=true;
@@ -386,8 +404,13 @@ globalThis.LocalizationWorkload = (() => {
  }
  async function prepareArchive(ledger,document){
   ensureCurrentLedger(ledger);
-  validateLedger(ledger);const frozen=copy(ledger);delete frozen.archives;const fork=copy(frozen);fork.deliveries=fork.deliveries.slice(-1);const packets=[],generatedDeliveries=[];
-  for(let start=0;start<document.tasks.length;start+=200){const packet=await makePacket(fork,{...document,tasks:document.tasks.slice(start,start+200)});packets.push(packet);const delivery=fork.deliveries.at(-1);if(!frozen.deliveries.some(item=>item.id===delivery.id)&&!generatedDeliveries.some(item=>item.id===delivery.id))generatedDeliveries.push(copy(delivery));fork.deliveries=fork.deliveries.slice(-1);}
+  validateLedger(ledger);const frozen=copy(ledger);delete frozen.archives;const fork=copy(frozen),packets=[],generatedDeliveries=[];
+  for(const {items} of deliveryGroups(document.tasks)){
+   const before=fork.deliveries.length;
+   const packet=await makePacket(fork,{...document,tasks:items},true);
+   packets.push(packet);
+   if(fork.deliveries.length>before)generatedDeliveries.push(copy(fork.deliveries.at(-1)));
+  }
   validateLedger({...frozen,deliveries:[...frozen.deliveries,...generatedDeliveries]},true);const acknowledged=new Set(frozen.acknowledgedIds);
   const id=localizationUuid(),archive={format:'mida-localization-ledger-archive',version:1,id,ledger:frozen,packets,generatedDeliveries};
   const item={id,ledgerId:frozen.id,countingRule:rule,countingScale:scale,archivedAt:new Date().toISOString(),chars:frozen.records.reduce((sum,record)=>sum+record.chars,0),characterCounts:totalCharacters(frozen.records),pendingCharacterCounts:totalCharacters(frozen.records.filter(record=>!acknowledged.has(record.id))),recordCount:frozen.records.length,packetCount:packets.length,pendingChars:frozen.records.reduce((sum,record)=>sum+(acknowledged.has(record.id)?0:record.chars),0)};
@@ -413,7 +436,7 @@ globalThis.LocalizationWorkload = (() => {
    if(original.workload.countingRule===rule){packets.push(original);continue;}
    let delivery=deliveries.find(value=>value.sourceDeliveryId===original.delivery.id&&value.workload.countingRule===rule);
    if(!delivery){
-    const packet=await makePacket(fork,original);delivery={...copy(fork.deliveries.at(-1)),sourceDeliveryId:original.delivery.id};
+    const packet=await makePacket(fork,original,true);delivery={...copy(fork.deliveries.find(item=>item.id===packet.delivery.id)),sourceDeliveryId:original.delivery.id};
     requireValue(deliveries.length<10,'归档重计交付过多');deliveries.push(delivery);packets.push(packet);
    }else{
     const byId=new Map(fork.records.map(record=>[record.id,record]));
@@ -423,5 +446,5 @@ globalThis.LocalizationWorkload = (() => {
   }
   item.recountedDeliveries=deliveries;archive.ledger=fork;archives.set(archive.id,archive);return packets;
  }
- return {rule,draftRule,legacyRule,scale,measure,formatCount,formatCharacters,characterProgress,totalCharacters,recordsForRule,migrateLedger,refreshArchiveIndex,recountArchive,prepareArchive,registerArchive,count,progress,create,alignSources,validateLedger,validatePackage,confirmed,mergeIncoming,makePacket,canonical,hashTasks,fingerprint};
+ return {rule,draftRule,legacyRule,scale,measure,formatCount,formatCharacters,characterProgress,totalCharacters,recordsForRule,migrateLedger,refreshArchiveIndex,recountArchive,prepareArchive,registerArchive,count,progress,create,alignSources,validateLedger,validatePackage,confirmed,mergeIncoming,deliveryGroups,makePacket,canonical,hashTasks,fingerprint};
 })();

@@ -45,6 +45,43 @@ class LocalizationVideoLibrary {
   const fraction=ms%1000;
   return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')+(fraction?'.'+String(fraction).padStart(3,'0'):'');
  }
+ static partOrder(name){
+  const match=/^C([0-9]+)[_-]P([0-9]+)/i.exec(name);
+  const numbers=match?.slice(1).map(Number);
+  return numbers?.every(Number.isSafeInteger)?numbers:[Infinity,Infinity];
+ }
+ // 只读对照当前语言的片段和章级对白。独立录像、小游戏和没有对应文本的录像不推断版本。
+ static recordingContext(record,tasks){
+  if(!record||record.mode==='video-only')return null;
+  const part=tasks.find(task=>task.partName===record.partName&&task.unitKind==='part');
+  if(!part)return null;
+  if((record.sourceHash&&part.sourceHash!==record.sourceHash)||
+     (record.chapterName&&part.chapterName&&part.chapterName!==record.chapterName))return {changed:true};
+  const chapter=record.chapterName&&tasks.find(task=>task.unitKind==='chapter'&&task.partName===record.chapterName);
+  const names=new Set(part.entries.map(entry=>entry.dialoguePackage));
+  if(chapter)for(const entry of chapter.entries)names.add(entry.dialoguePackage);
+  return {names};
+ }
+ static historicalMap(map,tasks){
+  const scope=this.recordingContext(map,tasks);
+  if(!scope)return false;
+  return scope.changed||Boolean(Array.isArray(map.packageNames)&&
+   (scope.names.size!==map.packageNames.length||map.packageNames.some(name=>!scope.names.has(name))));
+ }
+ static async historicalRecord(record,tasks){
+  const scope=this.recordingContext(record,tasks);
+  if(!scope)return false;
+  if(scope.changed)return true;
+  if(!record.catalogHash||!globalThis.crypto?.subtle)return false;
+  // 与 Unity 及 ZIP 校验端使用相同的 UTF-8 字节序，不需要把整份事件表载入列表。
+  const encoder=new TextEncoder();
+  const sorted=[...scope.names].map(name=>[name,encoder.encode(name)]).sort(([,a],[,b])=>{
+   for(let i=0;i<Math.min(a.length,b.length);i++)if(a[i]!==b[i])return a[i]-b[i];
+   return a.length-b.length;
+  }).map(([name])=>name);
+  const digest=await crypto.subtle.digest('SHA-256',encoder.encode(JSON.stringify(sorted)));
+  return [...new Uint8Array(digest)].map(byte=>byte.toString(16).padStart(2,'0')).join('')!==record.catalogHash;
+ }
  static parseTime(value){
   const segments=value.trim().split(':');
   if(segments.length>2||!/^\d+(?:\.\d{1,3})?$/.test(segments.at(-1)))return NaN;
@@ -57,7 +94,6 @@ class LocalizationVideoLibrary {
   this.filter=container.querySelector('input');
   this.list=container.querySelector('[data-video-list]');
   this.status=container.querySelector('[data-video-status]');
-  this.container=container;
   this.records=[];
   this.query=null;
   this.generation=0;
@@ -67,16 +103,15 @@ class LocalizationVideoLibrary {
   });
  }
  refresh(force=false){
-  const {projectId,store}=this.options.context();
-  const query=JSON.stringify([projectId,store.tutorial,store.spaceId]);
+  const {projectId,store,packageId,tasks=[]}=this.options.context();
+  const query=JSON.stringify([projectId,store.tutorial,store.spaceId,packageId,tasks.length]);
   if(!force&&query===this.query)return this.pending;
   this.query=query;
-  this.pending=this.load(projectId,store,++this.generation);
+  this.pending=this.load(projectId,store,++this.generation,tasks);
   return this.pending;
  }
- async load(projectId,store,generation){
-  this.container.hidden=Boolean(store.tutorial);
-  if(store.tutorial){this.loading=false;this.records=[];this.projectId=null;this.render();return;}
+ async load(projectId,store,generation,tasks){
+  if(store.tutorial){this.loading=false;this.error='';this.records=[];this.projectId=null;this.render();return;}
   this.loading=true;this.error='';
   if(projectId!==this.projectId){this.records=[];this.projectId=projectId;}
   this.render();
@@ -88,8 +123,16 @@ class LocalizationVideoLibrary {
     const key=LocalizationVideoLibrary.identity(record),previous=byIdentity.get(key);
     if(!previous||(!previous.shared&&(record.shared||record.spaceId===store.spaceId)))byIdentity.set(key,record);
    }
-   this.records=[...byIdentity.values()].sort((a,b)=>a.partName.localeCompare(b.partName,undefined,{numeric:true})
-    ||(Date.parse(b.recordedAtUtc)||0)-(Date.parse(a.recordedAtUtc)||0)||a.recordingId.localeCompare(b.recordingId));
+   const recordsToShow=[...byIdentity.values()];
+   await Promise.all(recordsToShow.map(async record=>{
+    record.historical=await LocalizationVideoLibrary.historicalRecord(record,tasks);
+   }));
+   if(generation!==this.generation)return;
+   this.records=recordsToShow.map(record=>({record,order:LocalizationVideoLibrary.partOrder(record.partName)}))
+    .sort(({record:a,order:[ac,ap]},{record:b,order:[bc,bp]})=>(ac-bc)||(ap-bp)
+     ||a.partName.localeCompare(b.partName,undefined,{numeric:true})
+     ||(Date.parse(b.recordedAtUtc)||0)-(Date.parse(a.recordedAtUtc)||0)||a.recordingId.localeCompare(b.recordingId))
+    .map(item=>item.record);
   }catch(error){
    if(generation!==this.generation)return;
    this.error='视频库读取失败：'+String(error?.message||error);
@@ -103,7 +146,7 @@ class LocalizationVideoLibrary {
   const duration=Number.isSafeInteger(record.durationMs)?' · '+LocalizationVideoLibrary.formatTime(record.durationMs):'';
   const recorded=Date.parse(record.recordedAtUtc);
   const date=' · '+(Number.isFinite(recorded)?new Date(recorded).toLocaleString():record.recordingId.slice(0,8));
-  return name+duration+date;
+  return (record.historical?'历史参考 · ':'')+name+duration+date;
  }
  render(){
   const search=this.filter.value.trim().toLocaleLowerCase();
@@ -128,7 +171,8 @@ class LocalizationVideoLibrary {
   this.updatePlaying();
  }
  updatePlaying(){
-  const active=this.options.playing();
+  const record=this.options.playing();
+  const active=record?LocalizationVideoLibrary.identity(record):'';
   for(const button of this.list.children)button.setAttribute('aria-pressed',String(active===button.dataset.videoIdentity));
  }
  referencesFor(task,partName){

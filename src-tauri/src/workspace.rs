@@ -13,8 +13,8 @@ const HISTORY_LIMIT: usize = 10;
 const GLOBAL_SPLIT_BACKUP: &str = "全局通用分表前";
 static BACKUP_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
-fn is_global_split_backup(record: &Value) -> bool {
-    record["reason"].as_str() == Some(GLOBAL_SPLIT_BACKUP)
+fn is_protected_backup(record: &Value) -> bool {
+    matches!(record["reason"].as_str(), Some(GLOBAL_SPLIT_BACKUP | "章级任务归档前"))
 }
 
 pub fn read(root: &Path, store: &str, key: &str) -> Result<Value, String> {
@@ -255,7 +255,7 @@ fn commit_snapshot(root: &Path, snapshot: Value, expected_revision: u64, backup_
     let mut regular = 0;
     let mut removed = Vec::new();
     summaries.retain(|summary| {
-        if is_global_split_backup(summary) {
+        if is_protected_backup(summary) {
             return true;
         }
         regular += 1;
@@ -463,13 +463,20 @@ pub fn save_entry(root: &Path, identity: Value, task_index: usize, project_id: &
     let indexes: std::collections::HashMap<String, usize> = entries.iter().enumerate().filter_map(|(index, item)| item["key"].as_str().map(|key| (key.to_owned(), index))).collect();
     let mut confirmed_keys = Vec::new();
     for change in changes { let key = change["key"].as_str().ok_or("词条标识无效")?.to_owned();let index = *indexes.get(&key).ok_or("词条不属于片段")?;confirmed_keys.push(key);entries[index] = change; }
-    let mut ledger = snapshot["workLedger"].clone();if ledger["id"] != delta["id"] { return Err("台账身份不匹配".into()); }
+    let field = if identity["language"] == "zh_tw" && snapshot["zhTwWorkLedger"].is_object() { "zhTwWorkLedger" } else { "workLedger" };
+    let mut ledger = snapshot[field].clone();if ledger["id"] != delta["id"] { return Err("台账身份不匹配".into()); }
     crate::workload::migrate_ledger(&mut ledger)?;
     if delta["countingRule"] != crate::workload::COUNTING_RULE { return Err("工作记录计数规则不匹配，请更新编辑器".into()); }
     let records = ledger["records"].as_array_mut().ok_or("台账记录无效")?;let mut ids: HashSet<String> = records.iter().filter_map(|record| record["id"].as_str().map(str::to_owned)).collect();
-    for record in delta["records"].as_array().ok_or("台账增量无效")? { crate::workload::validate_current_record_count(record)?;let id = record["id"].as_str().ok_or("记录标识无效")?;if !ids.insert(id.to_owned()) { return Err("工作记录重复".into()); }records.push(record.clone()); }
+    for record in delta["records"].as_array().ok_or("台账增量无效")? {
+        if record["language"] != identity["language"] || record["partName"] != identity["partName"] { return Err("工作记录不属于当前任务".into()); }
+        crate::workload::validate_current_record_count(record)?;
+        let id = record["id"].as_str().ok_or("记录标识无效")?;
+        if !ids.insert(id.to_owned()) { return Err("工作记录重复".into()); }
+        records.push(record.clone());
+    }
     if records.len() > 100_000 { return Err("请先归档工作量".into()); }
-    view["workLedger"] = ledger;
+    view[field] = ledger;
     let mut candidates = snapshot["importedTranslations"].as_array().cloned().unwrap_or_default();candidates.retain(|candidate| candidate["partName"] != identity["partName"] || candidate["language"] != identity["language"] || !confirmed_keys.iter().any(|key| candidate["key"] == key.as_str()));view["importedTranslations"] = json!(candidates);
     save_task(root, task, task_index, project_id, view, confirmed_keys, expected_revision)
 }
@@ -492,7 +499,7 @@ pub fn save_task(root: &Path, task: Value, task_index: usize, project_id: &str, 
     let old_blob = reference["blob"].as_str().ok_or("片段文件标识无效")?.to_owned();
     validate_snapshot(&json!({"format":"mida-localization-workspace","version":1,"tasks":[task]}))?;
     snapshot["taskRefs"][task_index] = write_task(&directory, &task)?;
-    for field in ["state", "exportSequence", "workLedger", "importedTranslations", "previewPlayer"] {
+    for field in ["state", "exportSequence", "workLedger", "zhTwWorkLedger", "importedTranslations", "previewPlayer"] {
         if let Some(value) = view.get(field) { snapshot[field] = value.clone(); }
     }
     // Confirmation saves translations only. Unconfirmed input remains in memory.
@@ -606,7 +613,7 @@ fn load_state(root: &Path, directory: &Path) -> Result<Value, String> {
     };
     let current = state.get("current").ok_or("自动保存索引缺少当前记录")?;
     let summaries = history(&state)?;
-    if current.is_null() || summaries.is_empty() || summaries.iter().filter(|summary| !is_global_split_backup(summary)).count() > HISTORY_LIMIT {
+    if current.is_null() || summaries.is_empty() || summaries.iter().filter(|summary| !is_protected_backup(summary)).count() > HISTORY_LIMIT {
         return Err("自动保存索引损坏，未覆盖已有内容".into());
     }
     if current["snapshot"].get("taskRefs").is_some() {

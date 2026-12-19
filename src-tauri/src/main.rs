@@ -8,6 +8,7 @@ mod updater;
 mod import_progress;
 mod translation_json;
 mod excel_export;
+mod archive_export;
 mod diagnostics;
 mod feedback;
 
@@ -46,6 +47,27 @@ fn space_root(app: &tauri::AppHandle, space_id: Option<&str>) -> Result<PathBuf,
 fn valid_space(value: &str) -> bool {
     !value.is_empty() && value.len() <= 32 && value.as_bytes()[0].is_ascii_lowercase()
         && value.bytes().all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_' || byte == b'-')
+}
+
+// 合并繁中工作台，不修改任务语言、存档路径或交付协议。
+fn language_space(language: &str) -> &str {
+    if language == "zh_tw" { "tc" } else { language }
+}
+
+fn matches_space(task: &Value, space_id: Option<&str>) -> bool {
+    let Some(language) = task["language"].as_str() else { return false; };
+    valid_space(language) && space_id.filter(|id| !id.is_empty())
+        .is_none_or(|id| language_space(language) == language_space(id))
+}
+
+fn validate_space_tasks(snapshot: &Value, space_id: Option<&str>) -> Result<(), String> {
+    let tasks = snapshot["tasks"].as_array().ok_or("工作区任务无效")?;
+    let first = tasks.first().and_then(|task| task["language"].as_str()).ok_or("缺少目标语言")?;
+    let expected = space_id.filter(|id| !id.is_empty()).unwrap_or(first);
+    if !tasks.iter().all(|task| matches_space(task, Some(expected))) {
+        return Err("当前空间只允许保存一种匹配的目标语言".into());
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -157,7 +179,15 @@ async fn export_package(app: tauri::AppHandle, document: Value, allow_unresolved
     package::selected_parts(&document)?;
     let package_id = document["packageId"].as_str().ok_or("缺少包标识")?;
     let safe_id: String = package_id.chars().filter(|character| character.is_ascii_alphanumeric() || *character == '-').take(64).collect();
-    let selected = app.dialog().file().set_title("导出本地化数据")
+    let first = &document["tasks"][0];
+    let name = first["partName"].as_str().unwrap_or_default();
+    let kind = if first["sourceKind"] == "unity-minigame" { "小游戏" }
+        else if name.starts_with("场景_") { "场景" }
+        else if name.starts_with("FGUI_") { "FGUI" }
+        else { "对话" };
+    let language = first["language"].as_str().unwrap_or_default();
+    let title = format!("导出{kind}（{language}）");
+    let selected = app.dialog().file().set_title(title)
         .set_file_name(format!("localization.{}.{safe_id}.zip", document["deliveryState"].as_str().ok_or("交付状态无效")?))
         .add_filter("本地化 ZIP", &["zip"]).blocking_save_file();
     let Some(selected) = selected else { return Ok(None) };
@@ -210,12 +240,7 @@ async fn workspace_save(app: tauri::AppHandle, mut snapshot: Value, expected_rev
     let _guard = state.workspace_lock.lock().map_err(|error| error.to_string())?;
     if expected_cache_epoch.unwrap_or(0) != state.cache_epoch.load(Ordering::SeqCst) { return Err("缓存已被清空，请重新打开工作区；旧数据未重新保存".into()); }
     let root = space_root(&app, space_id.as_deref())?;
-    let tasks = snapshot["tasks"].as_array().ok_or("工作区任务无效")?;
-    let language = tasks.first().and_then(|task| task["language"].as_str()).ok_or("缺少目标语言")?;
-    if tasks.iter().any(|task| task["language"].as_str() != Some(language))
-        || space_id.as_deref().filter(|value| !value.is_empty()).is_some_and(|value| value != language) {
-        return Err("当前空间只允许保存一种匹配的目标语言".into());
-    }
+    validate_space_tasks(&snapshot, space_id.as_deref())?;
     if let Some(token) = media_import_token {
         let mut pending = state.media_import.lock().map_err(|error| error.to_string())?;
         let stage = pending.as_ref().filter(|stage| stage.token == token).ok_or("导入已取消、过期或 token 无效")?;
@@ -250,7 +275,7 @@ async fn workspace_save_entry(app: tauri::AppHandle, task: Value, task_index: us
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<NativeState>();let _guard = state.workspace_lock.lock().map_err(|error| error.to_string())?;
         if expected_cache_epoch != state.cache_epoch.load(Ordering::SeqCst) { return Err("缓存状态已改变".into()); }
-        if space_id.as_deref().filter(|value| !value.is_empty()).is_some_and(|value| task["language"] != value) { return Err("片段语言不匹配".into()); }
+        if !matches_space(&task, space_id.as_deref()) { return Err("片段语言不匹配".into()); }
         workspace::save_entry(&space_root(&app, space_id.as_deref())?, task, task_index, &project_id, entry, view, ledger_delta, expected_revision)
     }).await.map_err(|error| error.to_string())?
 
@@ -264,7 +289,7 @@ async fn workspace_save_task(app: tauri::AppHandle, task: Value, task_index: usi
     let state = app.state::<NativeState>();
     let _guard = state.workspace_lock.lock().map_err(|error| error.to_string())?;
     if expected_cache_epoch != state.cache_epoch.load(Ordering::SeqCst) { return Err("缓存已被清空，旧页面不会重新保存数据".into()); }
-    if space_id.as_deref().filter(|value| !value.is_empty()).is_some_and(|value| task["language"].as_str() != Some(value)) { return Err("片段目标语言不匹配".into()); }
+    if !matches_space(&task, space_id.as_deref()) { return Err("片段目标语言不匹配".into()); }
     let root = space_root(&app, space_id.as_deref())?;
     workspace::save_task(&root, task, task_index, &project_id, view, confirmed_keys, expected_revision)
     }).await.map_err(|error| error.to_string())?
@@ -304,7 +329,7 @@ async fn workspace_recover(app: tauri::AppHandle, snapshot: Value, token: String
         let state = app.state::<NativeState>();
         let _guard = state.workspace_lock.lock().map_err(|error| error.to_string())?;
         if expected_cache_epoch != state.cache_epoch.load(Ordering::SeqCst) { return Err("缓存状态已改变，请重新打开恢复列表".into()); }
-        if space_id.as_deref().filter(|value| !value.is_empty()).is_some_and(|value| snapshot["tasks"].as_array().is_none_or(|tasks| tasks.iter().any(|task| task["language"] != value))) { return Err("恢复语言不匹配".into()); }
+        validate_space_tasks(&snapshot, space_id.as_deref())?;
         let mut record = workspace::recover(&space_root(&app, space_id.as_deref())?, snapshot, &token)?;
         record["cacheEpoch"] = json!(state.cache_epoch.fetch_add(1, Ordering::SeqCst) + 1);Ok(record)
     }).await.map_err(|error| error.to_string())?
@@ -479,7 +504,7 @@ fn main() {
                 None => tauri::http::Response::builder().status(404).body(Vec::new()).unwrap_or_default(),
             }
         })
-        .invoke_handler(tauri::generate_handler![diagnostics::diagnostics_info, diagnostics::diagnostics_write, diagnostics::diagnostics_snapshot, diagnostics::diagnostics_open, feedback::feedback_request, feedback::feedback_open, begin_package_import, cancel_package_import, choose_package, import_dropped_package, export_package, excel_export::export_excel, translation_json::choose_translation_json, translation_json::choose_translation_directory, translation_json::export_translation_json, translation_json::copy_translation_json, translation_json::copy_video_link, confirm_action, finish_exit, workspace_read, workspace_archive_ledger, workspace_recovery, workspace_recover, workspace_save, workspace_save_entry, workspace_save_task, workspace_spaces, workspace_cache_epoch, clear_all_cache, relocate_media_import, discard_media_import, list_preview_library, publish_preview_bundle, get_preview_media, updater::repository_history, updater::check_app_update, updater::install_app_update])
+        .invoke_handler(tauri::generate_handler![diagnostics::diagnostics_info, diagnostics::diagnostics_write, diagnostics::diagnostics_snapshot, diagnostics::diagnostics_open, feedback::feedback_request, feedback::feedback_open, begin_package_import, cancel_package_import, choose_package, import_dropped_package, export_package, excel_export::export_excel, archive_export::export_workspace_archive, translation_json::choose_translation_json, translation_json::choose_translation_directory, translation_json::export_translation_json, translation_json::copy_translation_json, translation_json::copy_video_link, confirm_action, finish_exit, workspace_read, workspace_archive_ledger, workspace_recovery, workspace_recover, workspace_save, workspace_save_entry, workspace_save_task, workspace_spaces, workspace_cache_epoch, clear_all_cache, relocate_media_import, discard_media_import, list_preview_library, publish_preview_bundle, get_preview_media, updater::repository_history, updater::check_app_update, updater::install_app_update])
         .on_window_event(|window, event| match event {
             tauri::WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) => {
                 if let Ok(mut dropped) = window.state::<NativeState>().dropped_paths.lock() {

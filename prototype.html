@@ -52,18 +52,21 @@ body{margin:0;padding:16px;background:#202427}
 @media(max-width:900px){#mida-loc-app .taskpane{width:185px}#mida-loc-app .editorhead,#mida-loc-app .toolbar,#mida-loc-app .footer{padding-left:15px;padding-right:15px}#mida-loc-app .sentences{padding-left:15px;padding-right:15px}#mida-loc-app .columns{grid-template-columns:1fr;gap:14px}#mida-loc-app .editorhead h2{font-size:18px}}@media(max-width:620px){#mida-loc-app .taskpane{width:145px}#mida-loc-app .rail{width:47px}#mida-loc-app .editorhead{padding:12px}#mida-loc-app .entryactions{flex-wrap:wrap}#mida-loc-app .shell{height:720px}}@media(prefers-reduced-motion:reduce){#mida-loc-app .sentences{scroll-behavior:auto}#mida-loc-app .track>div{transition:none}}
 body{padding:12px}
 #mida-loc-app{height:calc(100vh - 24px);min-height:610px;display:flex;flex-direction:column}
-#mida-loc-app .workspace-layout{display:flex;flex:1;min-height:0;min-width:0;overflow:hidden}
+#mida-loc-app .workspace-frame,#mida-loc-app .workspace-layout{display:flex;flex:1;min-height:0;min-width:0;overflow:hidden}
 #mida-loc-app .workspace-layout.preview-bottom{flex-direction:column}
 #mida-loc-app .shell{height:auto;min-height:0;min-width:0;flex:1;overflow:hidden}
 #mida-loc-app .appbar,#mida-loc-app .statusbar,#mida-loc-app .footer{flex-shrink:0}
 #mida-loc-app .preview-panel{flex:0 0 var(--preview-size,38%);min-height:0;min-width:0;background:var(--loc-pane);padding:8px 12px;display:flex;flex-direction:column;overflow:hidden}
-#mida-loc-app .preview-header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
-#mida-loc-app .preview-header strong{min-width:0;overflow-wrap:anywhere}
-#mida-loc-app .preview-header select{min-width:0;max-width:100%;width:320px}
-#mida-loc-app .video-library{display:flex;flex-direction:column;flex:0 1 36%;min-height:80px;gap:6px;margin-top:8px;padding:8px 0;border-top:1px solid var(--loc-line);overflow:hidden}
+#mida-loc-app .preview-header{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+#mida-loc-app .preview-header strong{flex:1;min-width:0;overflow-wrap:anywhere}
+#mida-loc-app .video-library{display:flex;flex-direction:column;flex:0 0 clamp(180px,18vw,280px);min-width:0;min-height:0;gap:8px;padding:12px;border-left:1px solid var(--loc-line);background:var(--loc-pane);overflow:hidden}
 #mida-loc-app .video-library-head{display:flex;align-items:center;gap:8px}
 #mida-loc-app .video-library-head input{flex:1;min-width:0}
 #mida-loc-app .video-library-list{display:grid;gap:4px;align-content:start;overflow:auto}
+#mida-loc-app .video-library [data-video-locations]{flex:0 0 auto;max-height:35%;overflow:auto}
+#mida-loc-app .video-library [data-video-locations]:empty{display:none}
+#mida-loc-app .video-library .preview-targets{display:grid;gap:4px}
+#mida-loc-app .video-library .preview-targets button{text-align:left;white-space:normal;overflow-wrap:anywhere}
 #mida-loc-app .video-library-list button{text-align:left;white-space:normal;overflow-wrap:anywhere}
 #mida-loc-app .video-library-list button[aria-pressed="true"]{border-color:var(--loc-blue)}
 #mida-loc-app .video-context-menu{position:fixed;z-index:10;padding:4px;background:var(--loc-pane);border:1px solid var(--loc-line);border-radius:6px;box-shadow:0 4px 12px #0008}
@@ -135,12 +138,47 @@ body{padding:12px}
 #mida-loc-app .source-draft{margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--loc-line)}
 #mida-loc-app .source-draft .label{color:#f1ce84}
 #mida-loc-app .source-draft .translation-row{flex-wrap:wrap}
+@font-face{font-family:Mida-en;src:url('fgui-assets/en.woff2') format('woff2')}
+@font-face{font-family:Mida-tc;src:url('fgui-assets/tc.woff2') format('woff2')}
+#mida-loc-app .fgui-preview{flex:0 0 clamp(168px,min(31vh,23vw),326px);min-height:0;display:flex;flex-direction:column;gap:6px;padding:8px 14px;background:var(--loc-pane);border-top:1px solid var(--loc-line);overflow:hidden}
+#mida-loc-app .fgui-header{display:flex;align-items:center;gap:12px}
+#mida-loc-app .fgui-header strong{white-space:nowrap}
+#mida-loc-app .fgui-header .fgui-status{margin-right:auto}
+#mida-loc-app .fgui-header button{padding:4px 9px;font-size:12px}
+#mida-loc-app .fgui-stage{border-radius:6px;overflow:hidden}
+#mida-loc-app .issue-filter{display:flex;align-items:center;justify-content:space-between;margin:8px 12px 3px;gap:6px;color:#ffcf89;border-color:#806440;background:#393227;font-size:12px}
+#mida-loc-app .issue-filter[aria-pressed=true]{background:#4d3b26;border-color:#e7b267}
+#mida-loc-app .issue-filter span:last-child{font-size:11px}
+#mida-loc-app .issue-count{color:#ffcf89}
+#mida-loc-app .dialogue-package .sentence.flagged{box-shadow:inset 3px 0 #e7b267}
+#mida-loc-app .sentence.flagged .entryhead .tag{color:#ffcf89;font-weight:600}
+#mida-loc-app .issue-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:0 16px 12px}
+#mida-loc-app .issue-tools .label{margin:0 auto 0 0;color:#ffcf89;font-size:12px}
+#mida-loc-app .issue-tools button,#mida-loc-app .translation-issue-action{font-size:12px;padding:4px 8px}
+#mida-loc-app .issue-tools details{margin:0;min-width:0;overflow-wrap:anywhere}
+#mida-loc-app .issue-tools details[open]{flex-basis:100%}
+#mida-loc-app .issue-tools .issue-preview{color:var(--loc-blue)}
+#mida-loc-app .issue-tools .translation-issue-action{color:var(--loc-green)}
+#mida-loc-app .compact-entry .translation-issue-action{font-size:11px;color:var(--loc-muted);background:transparent;border-color:transparent;align-self:center}
+#mida-loc-app .compact-entry .translation-issue-action:hover{color:#ffcf89;border-color:#806440}
+@media(max-width:990px){#mida-loc-app .fgui-header{gap:5px}#mida-loc-app .fgui-header strong{font-size:12px}#mida-loc-app .fgui-header button{padding:3px 6px}}
+@media(max-width:830px){#mida-loc-app .fgui-header{flex-wrap:wrap}#mida-loc-app .fgui-header strong{display:none}}
+#mida-loc-app .fgui-layouts{display:flex;gap:4px}
+#mida-loc-app .fgui-layouts button[aria-pressed=true]{border-color:var(--loc-blue);color:var(--loc-blue)}
+#mida-loc-app .fgui-stage{flex:1;min-height:0;background:#303030}
+#mida-loc-app .fgui-stage canvas{display:block;width:100%;height:100%;object-fit:contain}
+#mida-loc-app .fgui-status{color:var(--loc-muted);font-size:12px}
+#mida-loc-app .fgui-status.overflow{color:var(--loc-red)}
+#mida-loc-app .issue-count{white-space:nowrap}
+#mida-loc-app .taskpane:has(.issue-filter[aria-pressed=true]) .taskrow{padding-top:6px;padding-bottom:6px}
+#mida-loc-app .taskpane:has(.issue-filter[aria-pressed=true]) .taskhead{padding-top:12px;padding-bottom:0}
 </style>
 </head>
 <body>
 <div id="mida-loc-app" aria-label="MIDA 本地化编辑器">
-  <header class="appbar"><span class="wordmark">MIDA <span class="muted">/ LOCALIZATION</span></span><span class="language-info" id="loc-import-language">尚未导入本地化数据</span><button id="loc-video-library" aria-controls="loc-preview" aria-expanded="false">视频库</button><button id="loc-zip-import" disabled>导入 ZIP</button><input id="loc-zip-file" type="file" accept=".zip,application/zip" hidden></header>
+  <header class="appbar"><span class="wordmark">MIDA <span class="muted">/ LOCALIZATION</span></span><span class="language-info" id="loc-import-language">尚未导入本地化数据</span><button id="loc-video-library" aria-controls="loc-video-library-pane" aria-expanded="false">视频库</button><button id="loc-zip-import" disabled>导入 ZIP</button><input id="loc-zip-file" type="file" accept=".zip,application/zip" hidden></header>
   <div id="loc-history-view" class="appbar" hidden><strong id="loc-history-label">历史记录 · 只读</strong><span><button id="loc-history-return">返回当前最新版本</button> <button id="loc-history-restore" class="danger">回退为此历史记录</button></span></div>
+  <div class="workspace-frame">
   <div class="workspace-layout" id="loc-workspace-layout">
   <div class="shell">
     <nav class="rail" aria-label="应用栏目">
@@ -152,25 +190,49 @@ body{padding:12px}
     </nav>
     <aside class="taskpane" id="loc-taskpane" aria-label="片段语言任务">
       <div class="taskhead"><h3>翻译任务<span id="loc-unsaved" hidden role="status" aria-label="有未保存的修改" title="有未保存的修改">*</span></h3><div class="space-controls"><select id="loc-space" aria-label="当前语言空间" disabled><option value="">拖入 ZIP 后自动创建</option></select></div></div>
-      <label class="taskfilter" for="loc-task-filter">片段筛选<select id="loc-task-filter" disabled><option value="all">全部显示</option><option value="pending">仅未修复</option><option value="imported">待校验</option></select></label>
+      <label class="taskfilter" for="loc-task-filter">片段筛选<select id="loc-task-filter" disabled><option value="all">全部显示</option><option value="pending">仅未修复</option><option value="imported">待校验</option><option value="issues">异常译文</option></select></label>
+      <button class="issue-filter" id="loc-issues-only" aria-pressed="false" hidden></button>
       <div class="tasklist" id="loc-tasks"></div>
       <div class="taskfoot"><label class="checklabel"><input type="checkbox" id="loc-all" disabled>全选交付任务</label><div id="loc-selection" style="margin-top:7px"></div><div class="translation-json-actions"><button id="loc-json-export" title="导出用于 AI 大模型翻译" disabled>导出</button><button id="loc-json-import" title="将翻译完成的 JSON 译文导入进来" disabled>导入</button></div></div>
     </aside>
     <main class="editor" aria-label="逐句编辑器">
       <div class="editorhead"><div><div class="headline"><button class="flat" id="loc-collapse" aria-label="收起任务菜单">☰</button><h2 id="loc-title">尚未导入本地化数据</h2><span class="badge" id="loc-task-version" hidden></span></div><div class="muted" id="loc-count"></div></div></div>
-      <div class="toolbar"><input id="loc-search" type="search" placeholder="搜索 key、发言人、原文或译文" aria-label="搜索对话" disabled><select id="loc-filter" aria-label="复核状态" disabled><option value="all">全部对话</option><option value="pending">只看待处理</option><option value="confirmed">已确认</option><option value="imported">待校验</option></select><span class="badge muted" id="loc-snapshot" hidden></span><button id="loc-apply-drafts" title="确认并应用当前小游戏表内所有可用草稿" hidden>一键应用草稿</button><button id="loc-minigame-video" aria-controls="loc-preview" aria-expanded="false" hidden>预览视频</button><button id="loc-global-video-edit" hidden>标注视频</button><button id="loc-global-video-play" aria-controls="loc-preview" hidden>播放标注</button></div>
+      <div class="toolbar"><input id="loc-search" type="search" placeholder="搜索 key、发言人、原文或译文" aria-label="搜索对话" disabled><select id="loc-filter" aria-label="复核状态" disabled><option value="all">全部对话</option><option value="pending">只看待处理</option><option value="confirmed">已确认</option><option value="imported">待校验</option><option value="issues">异常译文</option></select><span class="badge muted" id="loc-snapshot" hidden></span><button id="loc-apply-drafts" title="确认并应用当前小游戏表内所有可用草稿" hidden>一键应用草稿</button><button id="loc-minigame-video" aria-controls="loc-preview" aria-expanded="false" hidden>预览视频</button><button id="loc-global-video-edit" hidden>标注视频</button><button id="loc-global-video-play" aria-controls="loc-preview" hidden>播放标注</button></div>
       <section class="sentences" id="loc-sentences" aria-label="对话列表"></section>
       <div class="notice" id="loc-notice" role="status"></div>
-      <footer class="footer"><div class="progress"><div class="tiny" id="loc-progress-text"></div><div class="track"><div id="loc-progress-bar"></div></div></div><button id="loc-next" disabled>下一处待处理 ↓</button><button id="loc-save" disabled>保存</button><button id="loc-excel-export" title="将勾选片段的全部原文和当前译文导出到一个 Excel 工作簿" disabled>导出 Excel</button><button class="primary" id="loc-export" title="导出交付 ZIP" disabled>导出</button></footer>
     </main>
   </div>
   <div class="preview-divider" id="loc-preview-divider" role="separator" tabindex="0" aria-label="调整视频预览大小，拖到边缘收起，Home 键收起" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="65" aria-valuenow="38" hidden></div>
   <section class="preview-panel" id="loc-preview" aria-label="片段视频预览" hidden>
-    <div class="preview-header"><strong data-preview-title>片段预览</strong><button id="loc-close-preview">收起</button></div>
-    <div class="video-library" id="loc-video-library-pane"><div class="video-library-head"><strong>视频库</strong><input type="search" placeholder="搜索视频" aria-label="搜索已导入的视频"></div><div class="video-library-list" data-video-list aria-label="已导入的视频"></div><div class="preview-message" role="status" data-video-status hidden></div></div>
+    <div class="preview-header"><strong data-preview-title>片段预览</strong><button id="loc-more-videos" aria-controls="loc-video-library-pane" aria-expanded="false">更多视频</button><button id="loc-close-preview">收起预览</button></div>
     <div class="preview-body" hidden><video controls preload="metadata" playsinline aria-label="当前片段预览视频" hidden></video><p data-preview-message class="preview-message" role="status" hidden></p></div>
   </section>
   </div>
+  <aside class="video-library" id="loc-video-library-pane" aria-label="视频库" hidden><div class="video-library-head"><strong>视频库</strong><input type="search" placeholder="搜索视频" aria-label="搜索已导入的视频"></div><div data-video-locations></div><div class="video-library-list" data-video-list aria-label="已导入的视频"></div><div class="preview-message" role="status" data-video-status hidden></div></aside>
+  </div>
+  <section class="fgui-preview" id="loc-fgui-panel" aria-labelledby="loc-fgui-title" hidden>
+    <header class="fgui-header">
+      <strong id="loc-fgui-title">FGUI 对话预览</strong>
+      <p class="fgui-status" id="loc-fgui-status"></p>
+      <button id="loc-fgui-break" title="在编辑光标处换行，也可以直接按 Enter" hidden>插入换行</button>
+      <button id="loc-fgui-trim" title="只移除当前草稿末尾多余的换行" hidden>移除末尾空行</button>
+      <div class="fgui-layouts" role="group" aria-label="FGUI 对话布局">
+        <button data-fgui-layout="bottom" aria-pressed="true">底部</button>
+        <button data-fgui-layout="top" aria-pressed="false">顶部</button>
+        <button data-fgui-layout="phone-left" aria-pressed="false">手机</button>
+      </div>
+      <button id="loc-fgui-close" aria-label="关闭 FGUI 对话预览">关闭</button>
+    </header>
+    <div class="fgui-stage"><canvas id="loc-fgui-canvas" role="img"></canvas></div>
+  </section>
+  <footer class="footer" aria-label="编辑操作">
+    <div class="progress"><div class="tiny" id="loc-progress-text"></div><div class="track"><div id="loc-progress-bar"></div></div></div>
+    <button id="loc-next" disabled>下一处待处理 ↓</button>
+    <button id="loc-fgui-open" aria-controls="loc-fgui-panel" aria-expanded="false" disabled>预览</button>
+    <button id="loc-save" disabled>保存</button>
+    <button id="loc-excel-export" title="将勾选片段的全部原文和当前译文导出到一个 Excel 工作簿" disabled>导出 Excel</button>
+    <button class="primary" id="loc-export" title="导出交付 ZIP" disabled>导出</button>
+  </footer>
   <footer class="statusbar"><div class="workload-status" id="loc-data-origin"><span id="loc-work-progress" tabindex="0" title="翻译进度：当前语言空间中，当前原文已确认且没有编辑中草稿的计量词数。已有译文可计入进度，不代表本译者新增劳动。待校验译文不增加进度。">翻译进度：0 词</span><span id="loc-work-total" tabindex="0" title="总进度：当前语言空间全部任务的原文计量词数。每个非空白全角字符计 1 词，数字（含全角数字）整体计数，其余计数严格按 GMX-V。">/ 0 词</span><span id="loc-work-cumulative" tabindex="0" title="累计翻译：台账中已保存的有效翻译工作计量词数，包括被新版替换或删除的旧文；重复确认、复核与同原文润色不重复计数。待校验译文仅在点击旁边的确认按钮并保存成功后计数。功能启用前的历史劳动不推算。">累计翻译：0 词</span><button class="workload-help" id="loc-work-help" aria-label="查看翻译工作量对账字段" title="查看 ZIP 对账文件与字段">?</button></div><span id="loc-save-state" hidden>正在恢复自动保存…</span><button id="loc-app-update" hidden>检查更新</button></footer>
   <div class="overlay" id="loc-overlay" hidden>
     <section class="dialog" role="dialog" aria-modal="true" aria-labelledby="loc-dialog-title"><div class="dialoghead"><h3 id="loc-dialog-title"></h3><button id="loc-close" aria-label="关闭弹窗">关闭</button></div><div id="loc-dialog-content"></div></section>
@@ -182,6 +244,9 @@ body{padding:12px}
 <script src="translation-json.js"></script>
 <script src="excel-export.js"></script>
 <script src="video-library.js"></script>
+<script src="fgui-assets/data.js"></script>
+<script src="fgui-preview.js"></script>
+<script src="translation-issues.js"></script>
 <script src="preview-player.js"></script>
 <script src="feedback.js"></script>
 <script src="tutorial-media.js"></script>
@@ -227,7 +292,18 @@ let currentManifest=null;
 let fileVersion=null;
 let currentPackageId=null;
 let exportSequence=0;
-let workLedger=LocalizationWorkload.create(),savedWorkIds=new Set();
+let workLedger=LocalizationWorkload.create(),zhTwWorkLedger=null,savedWorkIds=new Set();
+function ledgerFor(language){return LocalizationWorkspaceStore.ledgerFor({workLedger,zhTwWorkLedger},language);}
+function ledgerGroups(snapshot={tasks,workLedger,zhTwWorkLedger}){
+ const groups=new Map();
+ for(const task of snapshot.tasks){
+  const language=task.language,field=LocalizationWorkspaceStore.ledgerKey(snapshot,language);
+  if(!groups.has(language))groups.set(language,{language,field,ledger:snapshot[field],items:[]});
+  groups.get(language).items.push(task);
+ }
+ return [...groups.values()];
+}
+function savedRecords(snapshot){return new Set(LocalizationWorkspaceStore.ledgers(snapshot).flatMap(ledger=>ledger.records.map(record=>record.id)));}
 const issueNames={source_changed:'原文已变化',missing_translation:'缺少译文',missing_entry:'缺少本地化条目',baseline_missing:'缺少确认基线，需复核'};
 const initialState=()=>({active:-1,selected:new Set(),filter:'all',taskFilter:'all',search:'',layout:'上下排列',autoNext:false,previewPlacement:'right',previewWidth:38,previewHeight:42,menu:true,modified:false,cursor:-1,globalSplitTargets:null});
 const partNameOrder=new Intl.Collator('en',{numeric:true,sensitivity:'base'});
@@ -284,18 +360,22 @@ function pruneImportedTranslations(){const kept=LocalizationTranslationJson.prun
 function touchEditingEntry(entry){const draft=editingEntries.get(entry);if(draft){editingEntries.delete(entry);editingEntries.set(entry,draft);}}
 let workspaceStore=new LocalizationWorkspaceStore();
 const knownSpaces=new Set();
+let traditionalTarget='tc',traditionalOrigin=null,traditionalVersions={};
+const isTraditional=language=>LocalizationWorkspaceStore.languageSpace(language)==='tc';
+const spaceLabel=language=>isTraditional(language)&&traditionalTarget!==null?'繁体中文':languageLabel(language);
 let originalSpaceLanguage=null,switchingSpace=false,clearingCache=false,historyView=null,historyBusy=false;
 const spacePreferenceKey='mida-localization-editor-language-spaces';
 function spaceLanguage(){return workspaceStore.spaceId||tasks[0]?.language||null;}
 function renderSpaces(){
  if(workspaceStore.tutorial){const select=find('#loc-space');select.replaceChildren(element('option','','教程专用空间（独立于真实语言空间）'));select.disabled=true;return;}
  const select=find('#loc-space');select.replaceChildren();
- const original=element('option','',originalSpaceLanguage?languageLabel(originalSpaceLanguage)+' 空间':workspaceStore.spaceId?'原始空间':storageReady?'拖入 ZIP 后自动创建':'原始空间（恢复模式）');original.value='';original.disabled=storageReady&&!originalSpaceLanguage&&!workspaceStore.spaceId;select.append(original);
- for(const space of [...knownSpaces].sort()){const option=element('option','',languageLabel(space)+' 空间');option.value=space;select.append(option);}
+ const original=element('option','',originalSpaceLanguage?spaceLabel(originalSpaceLanguage)+' 空间':workspaceStore.spaceId?'原始空间':storageReady?'拖入 ZIP 后自动创建':'原始空间（恢复模式）');original.value='';original.disabled=storageReady&&!originalSpaceLanguage&&!workspaceStore.spaceId;select.append(original);
+ for(const space of [...knownSpaces].sort()){const option=element('option','',spaceLabel(space)+' 空间');option.value=space;select.append(option);}
  select.value=workspaceStore.spaceId;select.disabled=switchingSpace||Boolean(historyView)||historyBusy||select.options.length<2;
 }
 function rememberSpaces(){if(workspaceStore.tutorial)return;try{localStorage.setItem(spacePreferenceKey,JSON.stringify({active:workspaceStore.spaceId,spaces:[...knownSpaces],originalLanguage:originalSpaceLanguage}));}catch{setNotice('当前空间已切换，但无法记住启动选择；翻译数据仍使用独立空间保存。');}}
 async function importSpaceFor(language){
+ if(isTraditional(language)&&traditionalTarget!==null)return traditionalTarget;
  if(spaceLanguage()===language)return workspaceStore.spaceId;
  if(!originalSpaceLanguage&&workspaceStore.spaceId){
   // Older preferences do not identify the legacy root space. Inspect only this
@@ -311,20 +391,40 @@ async function importSpaceFor(language){
  }
  return language===originalSpaceLanguage?'':language;
 }
+async function validateIssueParts(incoming,projectId,checkpoint){
+ const markedTasks=incoming.filter(task=>task.entries.some(entry=>entry.translationIssue));
+ if(!markedTasks.length)return;
+ const existing=tasks.slice();
+ const spaces=new Set(['',...knownSpaces]);spaces.delete(workspaceStore.spaceId);
+ for(const space of spaces){
+  await checkpoint();
+  const store=new LocalizationWorkspaceStore();store.spaceId=space;
+  const record=await store.read('workspace','current');
+  if(record?.snapshot?.currentProjectId!==projectId)continue;
+  const expanded=await store.expandRecord(record);
+  existing.push(...expanded.snapshot.tasks);
+ }
+ LocalizationTranslationIssues.checkParts(existing,markedTasks,requireValue);
+}
 function validateSpaceTasks(incoming){
  const languages=[...new Set(incoming.map(task=>task.language))];
  requireValue(languages.length===1,'一个空间只允许一种目标语言；此 ZIP 包含多种语言，请分别导出单语言 ZIP 后导入。');
- const expected=spaceLanguage();requireValue(!expected||languages[0]===expected,'当前是 '+languageLabel(expected)+' 空间，不能导入 '+languageLabel(languages[0])+' 数据。请拖入对应语言的 ZIP，系统将自动识别语言空间。');
+ const expected=spaceLanguage();requireValue(!expected||LocalizationWorkspaceStore.matchesSpace(languages[0],expected),'当前是 '+languageLabel(expected)+' 空间，不能导入 '+languageLabel(languages[0])+' 数据。请拖入对应语言的 ZIP，系统将自动识别语言空间。');
+ if(isTraditional(expected)){
+  const prior=new Map(tasks.map(task=>[task.partName,task.language]));
+  requireValue(incoming.every(task=>!prior.has(task.partName)||prior.get(task.partName)===task.language),'同名任务的来源语言代码发生变化，未覆盖现有译文。');
+ }
 }
 async function switchSpace(space){
  if(workspaceStore.tutorial){setNotice('请先退出教程，再切换真实语言空间。');renderSpaces();return;}
+ if(isTraditional(space)&&traditionalTarget!==null)space=traditionalTarget;
  if(space===workspaceStore.spaceId||switchingSpace)return;
  if(jsonBusy||importInProgress||clearingCache||historyView||historyBusy||updateDialogActive){setNotice('请先返回当前最新版本，并等待当前操作完成后再切换空间。');renderSpaces();return;}
- switchingSpace=true;root.inert=true;
+ switchingSpace=true;root.inert=true;LocalizationFguiPreview.close();
  try{
   previewPlayer.video.pause();await saveQueue.catch(()=>{});const saved=storageReady?await saveWorkspace('切换空间前'):null;if(saved?.mediaWarning)throw new Error(saved.mediaWarning);
   const nextStore=new LocalizationWorkspaceStore();nextStore.spaceId=space;
-  const record=await nextStore.load();if(record){validateWorkspace(record.snapshot);if(space)requireValue(record.snapshot.tasks.every(task=>task.language===space),'该空间存档的目标语言不匹配，未切换。');}
+  const record=await nextStore.load();if(record){validateWorkspace(record.snapshot);LocalizationWorkspaceStore.validateLanguages(record.snapshot.tasks,space);}
   await saveQueue.catch(()=>{});workspaceStore=nextStore;storageReady=true;saveQueue=Promise.resolve();restoreWorkspace(record?.snapshot||null);
   if(space)knownSpaces.add(space);rememberSpaces();closeDialog();setNotice(record?.mediaWarning||'已切换语言空间，其他空间的数据与视频保持不变。');
   find('#loc-save-state').textContent=record?'已恢复此空间的自动保存':'此空间尚未导入数据';
@@ -335,7 +435,8 @@ let storageReady=false,saveQueue=Promise.resolve(),editRevision=0;
 const pendingTaskSaves=new Map(),candidateDirty=new Set(),entrySaveBatches=new Map();
 let restoreFocus=null,dialogCleanup=null,importInProgress=false,cancelActiveImport=null;
 let previews=Object.create(null);
-const requiresWork=entry=>editingEntries.has(entry)||entry.review.state!=='confirmed';
+const requiresWork=entry=>editingEntries.has(entry)||entry.review.state!=='confirmed'||LocalizationTranslationIssues.isPending(entry);
+const issueCount=task=>task.entries.filter(LocalizationTranslationIssues.isPending).length;
 const pending=task=>task.entries.filter(requiresWork).length;
 const element=(tag,className,text)=>{const result=document.createElement(tag);if(className)result.className=className;if(text!==undefined)result.textContent=text;return result;};
 function setNotice(text){MidaDiagnostics.record('ui.notice');find('#loc-notice').textContent=text;}
@@ -394,18 +495,25 @@ const previewPlayer=new LocalizationPreviewPlayer(find('#loc-preview'),{
   const reference=previews[partName];
   const preview=isMinigameTask(task)&&reference?.mode!=='video-only'?null:reference;
   const library=!historyView&&videoLibrary.projectId===currentProjectId?videoLibrary.referencesFor(task,partName):[];
-  return {projectId:currentProjectId,task,previews,partName,preview,library};
+  return {projectId:currentProjectId,task,tasks,previews,partName,preview,library};
  },
  taskLabel:taskDisplayName,
  partLabel:partName=>workspaceStore.tutorial?({'TutorialCameraA':'教程镜头A','TutorialCameraB':'教程镜头B'}[partName]||partName):partName,
  resolve:(projectId,partName,reference)=>workspaceStore.tutorial?Promise.resolve(MidaTutorial.media(reference)):workspaceStore.resolveVideo(projectId,partName,reference),
+ onTargetsReady:list=>{
+  if(workspaceStore.tutorial){find('#loc-preview .preview-body').before(list);return;}
+  find('[data-video-locations]').append(list);
+  setVideoLibraryVisible(true);
+ },
  onChange:()=>{renderPreviewLayout();if(storageReady&&!importInProgress)changeSaved();},
  onAvailabilityChange:()=>{updatePackageVideoButtons();renderPreviewLayout();}
 });
+let videoLibraryVisible=false;
 const videoLibrary=new LocalizationVideoLibrary(find('#loc-video-library-pane'),{
- context:()=>({projectId:currentProjectId,store:workspaceStore}),
+ context:()=>({projectId:currentProjectId,store:workspaceStore,tasks,packageId:currentPackageId}),
  play:record=>previewPlayer.playRecording(record),
- playing:()=>previewPlayer.libraryPlayback?.record?LocalizationVideoLibrary.identity(previewPlayer.libraryPlayback.record):null,
+ playing:()=>previewPlayer.libraryPlayback?.record||previewPlayer.reference?.libraryRecord||
+  videoLibrary.records.find(record=>record.mediaId===previewPlayer.reference?.mediaId),
  showMenu:showVideoContextMenu,
  label:record=>tasks.find(task=>minigamePreviewKey(task)===record.partName)?.moduleId||record.displayName||record.partName,
  onChange:()=>{renderGlobalVideoControls();previewPlayer.refresh();renderPreviewLayout();}
@@ -566,13 +674,23 @@ function renderPreviewLayout(){
  videoButton.setAttribute('aria-expanded',String(!videoButton.hidden&&expanded));
  videoButton.textContent=expanded?'收起视频':'预览视频';
  find('#loc-workspace-layout').classList.toggle('preview-bottom',bottom);
- const libraryButton=find('#loc-video-library');libraryButton.hidden=workspaceStore.tutorial;libraryButton.setAttribute('aria-expanded',String(expanded));
+ const showLibrary=!workspaceStore.tutorial&&videoLibraryVisible;
+ const libraryButton=find('#loc-video-library');libraryButton.hidden=workspaceStore.tutorial;libraryButton.setAttribute('aria-expanded',String(showLibrary));
+ const moreVideos=find('#loc-more-videos');moreVideos.hidden=workspaceStore.tutorial;moreVideos.setAttribute('aria-expanded',String(showLibrary));
+ moreVideos.textContent=showLibrary?'收起视频库':'更多视频';
+ find('#loc-video-library-pane').hidden=!showLibrary;
  videoLibrary.updatePlaying();
  find('#loc-preview').hidden=!expanded;
  const size=bottom?state.previewHeight:state.previewWidth;
  find('#loc-preview').style.setProperty('--preview-size',size+'%');
  const divider=find('#loc-preview-divider');divider.hidden=!expanded;
  divider.setAttribute('aria-orientation',bottom?'horizontal':'vertical');divider.setAttribute('aria-valuenow',String(Math.round(size)));
+}
+function setVideoLibraryVisible(visible){
+ videoLibraryVisible=visible;
+ if(!visible)closeVideoContextMenu();
+ renderPreviewLayout();
+ if(visible)return videoLibrary.refresh(true);
 }
 function resizePreview(size){
  state[state.previewPlacement==='bottom'?'previewHeight':'previewWidth']=Math.max(20,Math.min(65,size));renderPreviewLayout();
@@ -608,13 +726,28 @@ previewDivider.addEventListener('keydown',event=>{
 function captureWorkspace(){
  if(!tasks.length)return null;
  const drafts=[];tasks.forEach((task,taskIndex)=>task.entries.forEach(entry=>{const draft=editingEntries.get(entry);if(draft)drafts.push({taskIndex,key:entry.key,...draft});}));
- return structuredClone({format:'mida-localization-workspace',version:1,tasks,drafts,importedTranslations:[...importedTranslations.values()],currentProjectId,currentManifest,currentPackageId,fileVersion,exportSequence,workLedger,previews,previewPlayer:previewPlayer.snapshot(),state:{...state,selected:[...state.selected]}});
+ const traditional=isTraditional(tasks[0].language)?{traditionalVersions,traditionalOrigin,...(zhTwWorkLedger?{zhTwWorkLedger}:{})}:{};
+ return structuredClone({format:'mida-localization-workspace',version:1,tasks,drafts,importedTranslations:[...importedTranslations.values()],currentProjectId,currentManifest,currentPackageId,fileVersion,exportSequence,workLedger,previews,...traditional,previewPlayer:previewPlayer.snapshot(),state:{...state,selected:[...state.selected]}});
 }
 function validateWorkspace(snapshot){
  requireValue(snapshot?.format==='mida-localization-workspace'&&snapshot.version===1,'不支持的自动保存格式，未覆盖当前内容。');
  requireValue(!LocalizationWorkspaceStore.isLegacyDemo(snapshot),'旧示例存档不再恢复，请导入 Unity 导出的 ZIP。原持久化记录保留。');
  requireValue(Array.isArray(snapshot.tasks)&&snapshot.tasks.length>0&&snapshot.tasks.length<=1000&&validVersion(snapshot.fileVersion),'自动保存任务或版本无效。');
- if(snapshot.workLedger)LocalizationWorkload.validateLedger(snapshot.workLedger);
+ LocalizationWorkspaceStore.validateLanguages(snapshot.tasks);
+ if(snapshot.traditionalVersions){
+  for(const [code,head] of Object.entries(snapshot.traditionalVersions)){
+   requireValue(isTraditional(code)&&Number.isSafeInteger(head?.revision)&&head.revision>0&&head.revision<=snapshot.fileVersion.revision&&typeof head.packageId==='string'&&head.packageId,'繁中空间的来源版本无效。');
+  }
+  requireValue(snapshot.tasks.every(task=>Object.hasOwn(snapshot.traditionalVersions,task.language)),'缺少繁中任务的来源版本。');
+ }
+ const groups=ledgerGroups(snapshot);
+ requireValue(Boolean(snapshot.zhTwWorkLedger)===(groups.length===2),'繁中空间的工作量台账与任务语言不匹配。');
+ if(groups.length===2)requireValue(snapshot.traditionalVersions&&snapshot.workLedger&&snapshot.workLedger.id!==snapshot.zhTwWorkLedger.id,'繁中任务需保留各自的来源和台账。');
+ for(const {language,ledger} of groups){
+  if(!ledger)continue;
+  LocalizationWorkload.validateLedger(ledger);
+  if(groups.length===2)requireValue(ledger.records.every(item=>item.language===language)&&ledger.sources.every(item=>item.language===language)&&ledger.deliveries.every(item=>item.workload.scope.language===language),'繁中台账语言与任务不匹配。');
+ }
  const identities=new Set();let count=0;
  for(const task of snapshot.tasks){
   requireValue(task&&typeof task.partName==='string'&&typeof task.language==='string'&&Array.isArray(task.entries)&&task.entries.length,'自动保存任务结构无效。');
@@ -633,17 +766,20 @@ function validateWorkspace(snapshot){
    LocalizationWorkspaceStore.readEnglishSnapshot(entry,task.language);
    validateSourceDraft(task,entry);
    requireValue(entry.review&&['pending','confirmed'].includes(entry.review.state)&&Array.isArray(entry.issuesAtExport),'自动保存复核状态无效。');
+   requireValue(entry.translationIssue===undefined||LocalizationTranslationIssues.valid(task,entry.translationIssue),'自动保存的异常译文标记无效。');
+   requireValue(entry.localTranslationIssue===undefined||typeof entry.localTranslationIssue?.previousTranslation==='string','自动保存的本地异常译文标记无效。');
   }
  }
+ LocalizationTranslationIssues.checkParts([],snapshot.tasks,requireValue);
  requireValue(Array.isArray(snapshot.drafts),'自动保存编辑草稿无效。');
  for(const draft of snapshot.drafts)requireValue(Number.isInteger(draft.taskIndex)&&snapshot.tasks[draft.taskIndex]?.entries.some(entry=>entry.key===draft.key)&&typeof draft.text==='string','自动保存的编辑草稿不属于任务。');
  for(const draft of snapshot.drafts)requireValue(!draft.before||(typeof draft.before.translation==='string'&&['pending','confirmed'].includes(draft.before.state)),'自动保存的草稿来源无效。');
  if(snapshot.importedTranslations!==undefined)LocalizationTranslationJson.validateCandidates(snapshot.importedTranslations,snapshot.tasks);
  requireValue(snapshot.state&&Array.isArray(snapshot.state.selected)&&snapshot.state.selected.every(index=>Number.isInteger(index)&&index>=0&&index<snapshot.tasks.length),'自动保存选择范围无效。');
- requireValue(Number.isInteger(snapshot.state.active)&&snapshot.state.active>=0&&snapshot.state.active<snapshot.tasks.length&&['all','pending','confirmed','imported'].includes(snapshot.state.filter)&&typeof snapshot.state.search==='string'&&['双栏对照','上下排列'].includes(snapshot.state.layout),'自动保存界面状态无效。');
+ requireValue(Number.isInteger(snapshot.state.active)&&snapshot.state.active>=0&&snapshot.state.active<snapshot.tasks.length&&['all','pending','confirmed','imported','issues'].includes(snapshot.state.filter)&&typeof snapshot.state.search==='string'&&['双栏对照','上下排列'].includes(snapshot.state.layout),'自动保存界面状态无效。');
  requireValue(snapshot.state.previewPlacement===undefined||['right','bottom'].includes(snapshot.state.previewPlacement),'自动保存视频位置无效。');
  requireValue(snapshot.state.autoNext===undefined||typeof snapshot.state.autoNext==='boolean','自动保存自动下一条设置无效。');
- requireValue(snapshot.state.taskFilter===undefined||['all','pending','imported'].includes(snapshot.state.taskFilter),'自动保存片段筛选状态无效。');
+ requireValue(snapshot.state.taskFilter===undefined||['all','pending','imported','issues'].includes(snapshot.state.taskFilter),'自动保存片段筛选状态无效。');
  const splitTargets=snapshot.state.globalSplitTargets;
  if(splitTargets!=null)requireValue(typeof splitTargets==='object'&&!Array.isArray(splitTargets)&&Object.keys(splitTargets).length<=100000&&Object.values(splitTargets).every(partName=>typeof partName==='string'&&validUnitName(partName)),'自动保存的全局分表归属无效。');
  for(const field of ['previewWidth','previewHeight'])requireValue(snapshot.state[field]===undefined||(Number.isFinite(snapshot.state[field])&&snapshot.state[field]>=20&&snapshot.state[field]<=65),'自动保存视频大小无效。');
@@ -656,6 +792,7 @@ function validateWorkspace(snapshot){
 }
 function restoreWorkspace(snapshot){
  pendingTaskSaves.clear();candidateDirty.clear();entrySaveBatches.clear();
+ traditionalVersions={};traditionalOrigin=null;zhTwWorkLedger=null;
 
  if(!snapshot){
   importedTranslations.clear();
@@ -664,11 +801,19 @@ function restoreWorkspace(snapshot){
   find('#loc-search').value='';find('#loc-filter').value='all';find('#loc-save-state').textContent='导入 ZIP 后自动保存到本机';renderAll();return;
  }
  validateWorkspace(snapshot);const saved=structuredClone(snapshot);
+ // 旧版本可能同时保存已确认译文和 Unity 的待修订标记。保留译文，让标记决定复核状态。
+ for(const task of saved.tasks)for(const entry of task.entries){
+  if(LocalizationTranslationIssues.isPending(entry))LocalizationTranslationIssues.setPending(entry);
+ }
  tasks.splice(0,tasks.length,...saved.tasks);editingEntries.clear();importedTranslations.clear();
  for(const candidate of saved.importedTranslations||[])importedTranslations.set(LocalizationTranslationJson.key(candidate,candidate),candidate);
  for(const draft of saved.drafts){const entry=tasks[draft.taskIndex].entries.find(entry=>entry.key===draft.key);editingEntries.set(entry,{text:draft.text,...(draft.before?{before:draft.before}:{})});}
  currentProjectId=saved.currentProjectId;currentManifest=saved.currentManifest;currentPackageId=saved.currentPackageId;fileVersion=saved.fileVersion;exportSequence=Math.max(saved.exportSequence||0,fileVersion.revision);
- workLedger=LocalizationWorkload.migrateLedger(saved.workLedger||LocalizationWorkload.create());LocalizationWorkload.alignSources(workLedger,tasks,currentManifest);savedWorkIds=new Set(workLedger.records.map(record=>record.id));
+ traditionalVersions=LocalizationWorkspaceStore.traditionalVersions(saved);traditionalOrigin=saved.traditionalOrigin||null;
+ workLedger=LocalizationWorkload.migrateLedger(saved.workLedger||LocalizationWorkload.create());
+ if(saved.zhTwWorkLedger)zhTwWorkLedger=LocalizationWorkload.migrateLedger(saved.zhTwWorkLedger);
+ for(const {ledger,items} of ledgerGroups())LocalizationWorkload.alignSources(ledger,items,currentManifest);
+ savedWorkIds=savedRecords({workLedger,zhTwWorkLedger});
  Object.assign(state,initialState(),saved.state,{selected:new Set(saved.state.selected),modified:false});
  delete state.autoSaveInterval;
  delete state.collapsedPackages;delete state.expandedPackages;
@@ -689,7 +834,7 @@ function saveWorkspace(reason=null,mediaImportToken=null,importBackup=false){
  entrySaveBatches.clear();
  const targetStore=workspaceStore;const operation=saveQueue.catch(()=>{}).then(()=>targetStore.save(snapshot,reason,mediaImportToken));saveQueue=operation;
  return operation.then(record=>{
-  if(targetStore===workspaceStore){savedWorkIds=new Set(snapshot.workLedger.records.map(record=>record.id));renderWorkload();for(const [task,changedAt] of pendingTaskSaves)if(changedAt<=revision)pendingTaskSaves.delete(task);if(revision===editRevision){state.modified=false;candidateDirty.clear();}}
+  if(targetStore===workspaceStore){savedWorkIds=savedRecords(snapshot);renderWorkload();for(const [task,changedAt] of pendingTaskSaves)if(changedAt<=revision)pendingTaskSaves.delete(task);if(revision===editRevision){state.modified=false;candidateDirty.clear();}}
   renderSaveState();
   if(record.mediaUpdated)previewPlayer.refresh();if(record.mediaWarning)setNotice(record.mediaWarning);return record;
  }).catch(error=>{if(targetStore===workspaceStore){state.modified=true;renderSaveState();setNotice('保存失败：'+error.message+'；请保留此页面');}throw error;});
@@ -700,7 +845,7 @@ function saveConfirmedEntry(task,entry,record){
  let batch=entrySaveBatches.get(task);
  if(batch){batch.entries.set(entry.key,structuredClone(entry));if(record)batch.records.set(record.id,structuredClone(record));batch.revision=revision;return batch.operation;}
  const taskIndex=tasks.indexOf(task),targetStore=workspaceStore,projectId=currentProjectId;
- batch={entries:new Map([[entry.key,structuredClone(entry)]]),records:new Map(record?[[record.id,structuredClone(record)]]:[]),revision,ledgerId:workLedger.id};entrySaveBatches.set(task,batch);
+ batch={entries:new Map([[entry.key,structuredClone(entry)]]),records:new Map(record?[[record.id,structuredClone(record)]]:[]),revision,ledgerId:ledgerFor(task.language).id};entrySaveBatches.set(task,batch);
  const operation=saveQueue.then(()=>{if(entrySaveBatches.get(task)===batch)entrySaveBatches.delete(task);if(!storageReady||clearingCache)throw new Error('本地存储不可用');return targetStore.saveEntry({partName:task.partName,language:task.language},taskIndex,projectId,[...batch.entries.values()],entrySaveView(),{id:batch.ledgerId,countingRule:LocalizationWorkload.rule,records:[...batch.records.values()]});});saveQueue=operation;
  batch.operation=operation.then(result=>{if(targetStore!==workspaceStore)return;for(const id of batch.records.keys())savedWorkIds.add(id);if(pendingTaskSaves.get(task)===batch.revision)pendingTaskSaves.delete(task);if(batch.revision===editRevision&&!editingEntries.size&&!pendingTaskSaves.size&&!candidateDirty.size)state.modified=false;renderSaveState();renderWorkload();if(result.saveWarning)setNotice(result.saveWarning);}).catch(error=>{if(entrySaveBatches.get(task)===batch)entrySaveBatches.delete(task);state.modified=true;renderSaveState();setNotice('片段保存失败：'+error.message+'；修改仍在窗口，点击保存重试全部进度。');});return batch.operation;
 }
@@ -708,7 +853,7 @@ function saveConfirmedEntry(task,entry,record){
 async function showBackups(){
  if(jsonBusy||historyBusy||importInProgress||switchingSpace||clearingCache)return;
  const content=openDialog('历史记录与自动备份');const historyStore=workspaceStore;
- content.append(element('p','helper','点击译文“确定”后立即保存当前片段。未确定的输入不会触发自动保存；点击“保存”会定位最近未确定的一句。手动保存、导入等操作保留最近 10 份普通备份。「全局通用分表前」备份单独保留。'));
+ content.append(element('p','helper','点击译文“确定”后立即保存当前片段。未确定的输入不会触发自动保存；点击“保存”会定位最近未确定的一句。手动保存、导入等操作保留最近 10 份普通备份。「全局通用分表前」及「章级任务归档前」备份单独保留。'));
  content.append(element('p','helper',nativeApp?'保存位于此 App 的本机数据中，重启 App 会自动恢复，不会随交付 ZIP 发送。网页预览的草稿不会自动迁移到 App，请通过 ZIP 导入。':'保存位于此浏览器的本机存储，不是交付 ZIP。请使用相同浏览器和打开地址；清除浏览器数据、隐私模式或更换地址可能导致保存不可用。正式交付仍请导出 ZIP。'));
  content.append(element('p','helper','导入成功会删除同片段的所有旧视频；备份只保留译文和媒体引用。恢复旧备份不会找回已删除的视频，也不会用新录像冒充旧录像。'));
  try{
@@ -733,6 +878,26 @@ async function showBackups(){
   }
  }catch(error){MidaDiagnostics.report(error);content.append(element('p','helper pending','本地存储不可用：'+error.message));}
 }
+function preserveTraditionalSibling(backup,latest){
+ // 整合前的单语备份只回退它原来包含的任务，另一批任务沿用当前进度。
+ if(!latest?.zhTwWorkLedger||backup.zhTwWorkLedger||!isTraditional(backup.tasks[0]?.language))return structuredClone(backup);
+ requireValue(Array.isArray(latest.tasks),'未能读取另一批繁中任务，未覆盖当前进度。');
+ const language=backup.tasks[0].language==='tc'?'zh_tw':'tc';
+ const indexes=new Map(),items=[];
+ latest.tasks.forEach((task,index)=>{
+  if(task.language===language){indexes.set(index,items.length);items.push(task);}
+ });
+ requireValue(items.length,'缺少另一批繁中任务，未覆盖当前进度。');
+ const sibling={
+  ...latest,tasks:items,workLedger:LocalizationWorkspaceStore.ledgerFor(latest,language),
+  traditionalVersions:{[language]:latest.traditionalVersions[language]},
+  drafts:latest.drafts.filter(item=>indexes.has(item.taskIndex)).map(item=>({...item,taskIndex:indexes.get(item.taskIndex)})),
+  importedTranslations:(latest.importedTranslations||[]).filter(item=>item.language===language),
+  previews:Object.fromEntries(Object.entries(latest.previews||{}).filter(([name,preview])=>items.some(task=>ownsPreview(task,name,preview)))),
+  state:{...latest.state,selected:latest.state.selected.filter(index=>indexes.has(index)).map(index=>indexes.get(index))}
+ };
+ return LocalizationWorkspaceStore.mergeTraditional(backup,sibling,latest.traditionalOrigin,false,true);
+}
 function confirmHistoryRollback(record,backup){
  if(jsonBusy||historyBusy||clearingCache||importInProgress||switchingSpace)return;
  const content=openDialog('确定要回退为此历史记录？');
@@ -746,11 +911,17 @@ function confirmHistoryRollback(record,backup){
    const recovering=!storageReady,info=recovering?await workspaceStore.recoveryInfo():null;
    const latest=recovering?info?.current?.snapshot:historyView?(await workspaceStore.load())?.snapshot:captureWorkspace();
    if(latest&&!recovering){const saved=await workspaceStore.save(latest,'回退历史前');if(saved.mediaWarning)throw new Error(saved.mediaWarning);}
-   const restored=structuredClone(record.snapshot);
+   const restored=preserveTraditionalSibling(record.snapshot,latest);
    let ledgerWarning=recovering&&!latest?.workLedger?'最新台账无法读取，原始存档已保护；当前使用备份台账。':'';if(latest?.workLedger){
-    try{LocalizationWorkload.validateLedger(latest.workLedger);await workspaceStore.loadArchives(latest);
-    restored.workLedger=structuredClone(latest.workLedger);
-    LocalizationWorkload.alignSources(restored.workLedger,restored.tasks,restored.currentManifest,(record.snapshot.workLedger?.sources||[]).map(source=>({...source,startIndex:latest.workLedger.id===record.snapshot.workLedger?.id?Math.min(source.startIndex,restored.workLedger.records.length):0})));
+    try{await workspaceStore.loadArchives(latest);
+    const currentGroups=ledgerGroups(latest);
+    for(const {language,field,items,ledger:prior} of ledgerGroups(restored)){
+     const current=currentGroups.find(group=>group.language===language)?.ledger;
+     if(!current)continue;
+     LocalizationWorkload.validateLedger(current);
+     restored[field]=structuredClone(current);
+     LocalizationWorkload.alignSources(restored[field],items,restored.currentManifest,(prior?.sources||[]).map(source=>({...source,startIndex:current.id===prior?.id?Math.min(source.startIndex,current.records.length):0})));
+    }
     }catch(error){MidaDiagnostics.report(error);if(!recovering)throw error;ledgerWarning='最新台账无法验证，已保留原始存档供核对；当前使用备份台账。';}
    }
    validateWorkspace(restored);const result=recovering?await workspaceStore.recover(restored):await workspaceStore.save(restored,'回退历史后');storageReady=true;
@@ -768,6 +939,49 @@ find('#loc-history-return').addEventListener('click',async()=>{
  catch(error){MidaDiagnostics.report(error);setNotice('返回失败：'+error.message);}
  finally{historyBusy=false;root.inert=false;renderAll();}
 });
+async function prepareTraditionalSpace(preference){
+ // 仅合并同一项目的本机存档。原空间保留在磁盘，已合并的版本不再重复追加。
+ const candidates=[];
+ for(const id of ['', 'tc','zh_tw']){
+  if(id&&!knownSpaces.has(id))continue;
+  const store=new LocalizationWorkspaceStore();store.spaceId=id;
+  const record=await store.read('workspace','current'),snapshot=record?.snapshot;
+  const refs=snapshot?.taskRefs||snapshot?.tasks;
+  if(!refs?.length||LocalizationWorkspaceStore.isLegacyDemo(snapshot))continue;
+  if(!id){
+   originalSpaceLanguage=refs[0].language;
+   if(!isTraditional(originalSpaceLanguage))continue;
+  }
+  LocalizationWorkspaceStore.validateLanguages(refs,'tc');
+  candidates.push({store,record,id});
+ }
+ requireValue(candidates.length<=2,'存在多份繁中存档，需要分别核对');
+ const [primary,secondary]=candidates;
+ traditionalTarget=primary?.id??'tc';
+ let message='';
+ if(secondary){
+  const previous=primary.record.snapshot.traditionalOrigin;
+  if(previous){
+   requireValue(previous.space===secondary.id&&previous.revision===secondary.record.revision,'已整合的旧空间又产生了更改');
+  }else{
+   const base=await primary.store.load(),extra=await secondary.store.load();
+   requireValue(base&&extra&&!base.mediaWarning&&!extra.mediaWarning,'暂时无法完整读取两个繁中空间');
+   requireValue(base.revision===primary.record.revision&&extra.revision===secondary.record.revision,'整合期间存档发生变化');
+   validateWorkspace(base.snapshot);validateWorkspace(extra.snapshot);
+   const origin={space:secondary.id,revision:extra.revision};
+   const combined=LocalizationWorkspaceStore.mergeTraditional(base.snapshot,extra.snapshot,origin,preference?.active===secondary.id);
+   validateWorkspace(combined);
+   await primary.store.save(base.snapshot,'繁体中文空间整合前');
+   const latest=await secondary.store.read('workspace','current');
+   requireValue(latest?.revision===extra.revision,'小游戏空间已在其他窗口保存，请重新打开编辑器');
+   await primary.store.save(combined,'繁体中文空间整合后');
+   message='繁体中文已整合，共 '+combined.tasks.length+' 个任务。原存档已保留，交付时按原语言代码分包。';
+  }
+ }
+ knownSpaces.delete('tc');knownSpaces.delete('zh_tw');
+ if(primary?.id)knownSpaces.add(primary.id);
+ return message;
+}
 async function initializeWorkspace(){
  root.inert=true;
  try{
@@ -775,10 +989,20 @@ async function initializeWorkspace(){
   for(const space of await workspaceStore.spaces())if(LocalizationWorkspaceStore.validSpace(space))knownSpaces.add(space);
   let preference=null;try{preference=JSON.parse(localStorage.getItem(spacePreferenceKey)||'null');}catch{}
   if(Array.isArray(preference?.spaces))for(const space of preference.spaces)if(LocalizationWorkspaceStore.validSpace(space))knownSpaces.add(space);
-  if(LocalizationWorkspaceStore.validSpace(preference?.active)&&knownSpaces.has(preference.active)){const nextStore=new LocalizationWorkspaceStore();nextStore.spaceId=preference.active;workspaceStore=nextStore;const next=await nextStore.load();if(next){validateWorkspace(next.snapshot);requireValue(next.snapshot.tasks.every(task=>task.language===preference.active),'空间存档语言不匹配');}workspaceStore=nextStore;record=next;}
-  if(!record)record=await workspaceStore.load();originalSpaceLanguage=workspaceStore.spaceId?(LocalizationWorkspaceStore.validSpace(preference?.originalLanguage)?preference.originalLanguage:null):record?.snapshot.tasks[0]?.language||null;
+  let spaceNotice='';
+  try{spaceNotice=await prepareTraditionalSpace(preference);}
+  catch(error){traditionalTarget=null;MidaDiagnostics.report(error);spaceNotice='繁中存档已分别保留，未自动整合。'+error.message;}
+  const active=isTraditional(preference?.active)&&traditionalTarget!==null?traditionalTarget:preference?.active;
+  if(LocalizationWorkspaceStore.validSpace(active)&&knownSpaces.has(active)){
+   const nextStore=new LocalizationWorkspaceStore();nextStore.spaceId=active;workspaceStore=nextStore;
+  }
+  record=await workspaceStore.load();
+  if(record)LocalizationWorkspaceStore.validateLanguages(record.snapshot.tasks,workspaceStore.spaceId);
+  if(!workspaceStore.spaceId)originalSpaceLanguage=record?.snapshot.tasks[0]?.language||null;
   if(record)restoreWorkspace(record.snapshot);
   storageReady=true;find('#loc-save-state').textContent=record?'已恢复自动保存 · '+new Date(record.savedAt).toLocaleString():'导入 ZIP 后自动保存到本机';if(record?.mediaWarning)setNotice(record.mediaWarning);
+  if(spaceNotice&&!record?.mediaWarning)setNotice(spaceNotice);
+  if(traditionalTarget!==null&&isTraditional(preference?.active))rememberSpaces();
  }catch(error){MidaDiagnostics.report(error);find('#loc-save-state').textContent='自动恢复失败：'+error.message;setNotice('当前内容未被覆盖，自动保存已暂停。可在偏好中恢复有效备份或切换健康空间；若浏览器不允许本地存储，请使用本机服务地址打开。');}
  finally{root.inert=false;updateSummary();}
 }
@@ -795,24 +1019,34 @@ function updatePackageCounts(){
 function renderWorkload(){
  const stats=LocalizationWorkload.progress(tasks,requiresWork),characters={progress:stats.progressCharacterCounts,total:stats.totalCharacterCounts},format=LocalizationWorkload.formatCount;
  const suffix=counts=>{const label=LocalizationWorkload.formatCharacters(counts);return label?'；另有 '+label:'';};
- const cumulative=workLedger.records.reduce((total,record)=>total+(savedWorkIds.has(record.id)?record.chars:0),0)+(workLedger.archives||[]).reduce((sum,item)=>sum+item.chars,0);
+ const ledgers=LocalizationWorkspaceStore.ledgers({workLedger,zhTwWorkLedger});
+ const completed=ledgers.flatMap(ledger=>[...ledger.records.filter(record=>savedWorkIds.has(record.id)),...(ledger.archives||[])]);
+ const cumulative=completed.reduce((sum,item)=>sum+item.chars,0);
  find('#loc-work-progress').textContent='翻译进度：'+format(stats.progressChars)+' 词'+suffix(characters.progress);
  find('#loc-work-total').textContent='/ '+format(stats.totalChars)+' 词'+suffix(characters.total);
- find('#loc-work-cumulative').textContent='累计翻译：'+format(cumulative)+' 词'+suffix(LocalizationWorkload.totalCharacters([...workLedger.records.filter(record=>savedWorkIds.has(record.id)),...(workLedger.archives||[])]));
+ find('#loc-work-cumulative').textContent='累计翻译：'+format(cumulative)+' 词'+suffix(LocalizationWorkload.totalCharacters(completed));
 }
 async function showLedgerArchives(){
  if(!canUseTranslationJson())return;
  const content=openDialog('工作量归档与继续生产');
  content.append(element('p','helper','归档保存完整明细、交付历史和当前任务的固定交付包，再创建新台账。累计词数保留，同原文不重复计数。未收到回执的历史工作仍显示为待交接，归档不会将其清零。'));
- const active=element('p','helper','当前台账：'+workLedger.records.length+' / 100000 条记录，'+workLedger.deliveries.length+' / 10000 次交付。');content.append(active);
- const rotate=element('button','primary','保存归档并创建新台账');rotate.disabled=!workLedger.records.length&&!workLedger.deliveries.length;
+ const groups=ledgerGroups();
+ for(const {language,ledger} of groups)content.append(element('p','helper','当前台账（'+language+'）'+ledger.records.length+' / 100000 条记录，'+ledger.deliveries.length+' / 10000 次交付。'));
+ const rotate=element('button','primary','保存归档并创建新台账');rotate.disabled=!groups.some(({ledger})=>ledger.records.length||ledger.deliveries.length);
  rotate.addEventListener('click',async()=>{rotate.disabled=true;root.inert=true;historyBusy=true;try{
   requireValue(!editingEntries.size,'请先确定正在编辑的译文');await saveQueue.catch(()=>{});const snapshot=captureWorkspace();
-  const document={format:'mida-localization',formatVersion:1,projectId:currentProjectId,parentPackageId:currentPackageId,fileVersion:{...fileVersion,revision:Math.max(exportSequence,fileVersion.revision)},deliveryState:'draft',tasks:tasks};
-  const {archive,next}=await LocalizationWorkload.prepareArchive(workLedger,document);await workspaceStore.archiveLedger(archive);
-  snapshot.workLedger=next;snapshot.exportSequence=Math.max(snapshot.exportSequence,...archive.packets.map(packet=>packet.fileVersion.revision));const result=await workspaceStore.save(snapshot,'台账归档后');LocalizationWorkload.registerArchive(archive);saveQueue=Promise.resolve(result);restoreWorkspace(result.snapshot);historyBusy=false;closeDialog();setNotice('台账已归档，可以继续生产。历史待交接记录保留，归档列表可导出当前片段的固定 ZIP；已移出片段请核对原交付记录。');
+  const archives=[];
+  for(const {field,ledger,items} of ledgerGroups(snapshot)){
+   if(!ledger.records.length&&!ledger.deliveries.length)continue;
+   const {archive,next}=await LocalizationWorkload.prepareArchive(ledger,deliveryDocument(items,'draft'));
+   await workspaceStore.archiveLedger(archive);archives.push(archive);snapshot[field]=next;
+   snapshot.exportSequence=Math.max(snapshot.exportSequence,...archive.packets.map(packet=>packet.fileVersion.revision));
+  }
+  const result=await workspaceStore.save(snapshot,'台账归档后');
+  for(const archive of archives)LocalizationWorkload.registerArchive(archive);
+  saveQueue=Promise.resolve(result);restoreWorkspace(result.snapshot);historyBusy=false;closeDialog();setNotice('台账已归档，可以继续生产。历史待交接记录保留，归档列表可导出当前片段的固定 ZIP；已移出片段请核对原交付记录。');
  }catch(error){MidaDiagnostics.report(error);setNotice('归档未完成：'+error.message);rotate.disabled=false;}finally{historyBusy=false;root.inert=false;}});content.append(rotate);
- for(const item of workLedger.archives||[]){const row=element('div','dialogline');row.append(element('span','',new Date(item.archivedAt).toLocaleString()+' · '+LocalizationWorkload.formatCount(item.chars)+' 词'+(LocalizationWorkload.formatCharacters(item.characterCounts)?'；'+LocalizationWorkload.formatCharacters(item.characterCounts):'')+' · 待交接 '+LocalizationWorkload.formatCount(item.pendingChars)+' 词'+(LocalizationWorkload.formatCharacters(item.pendingCharacterCounts)?'；'+LocalizationWorkload.formatCharacters(item.pendingCharacterCounts):'')));
+ for(const {language,ledger} of groups)for(const item of ledger.archives||[]){const row=element('div','dialogline');row.append(element('span','',language+' · '+new Date(item.archivedAt).toLocaleString()+' · '+LocalizationWorkload.formatCount(item.chars)+' 词'+(LocalizationWorkload.formatCharacters(item.characterCounts)?'；'+LocalizationWorkload.formatCharacters(item.characterCounts):'')+' · 待交接 '+LocalizationWorkload.formatCount(item.pendingChars)+' 词'+(LocalizationWorkload.formatCharacters(item.pendingCharacterCounts)?'；'+LocalizationWorkload.formatCharacters(item.pendingCharacterCounts):'')));
   const download=element('button','','导出归档 ZIP');download.addEventListener('click',async()=>{download.disabled=true;root.inert=true;try{const paths=[];const archive=await workspaceStore.readArchive(item.id,false,item);const packets=await LocalizationWorkload.recountArchive(archive,item);exportSequence=Math.max(exportSequence,...packets.map(packet=>packet.fileVersion.revision));await saveWorkspace('归档交付按新计数规则保存后');for(const packet of packets){if(nativeApp)await invokeNative('export_package',{document:packet,allowUnresolved:true});else{const response=await fetch('/api/export',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({document:packet,allowUnresolved:true}),signal:AbortSignal.timeout(60000)}),result=await response.json();if(!response.ok)throw new Error(result.error);paths.push(result.path);}}setNotice((paths.length?'归档 ZIP 已保存：'+paths.join('；')+'。':'归档交付已导出。')+'导入 Unity 回执后更新归档待交接词数。');}catch(error){MidaDiagnostics.report(error);setNotice(error.message);}finally{download.disabled=false;root.inert=false;}});const detail=element('button','','导出完整台账 JSON');detail.addEventListener('click',async()=>{detail.disabled=true;try{const archive=await workspaceStore.readArchive(item.id,true,item),url=URL.createObjectURL(new Blob([JSON.stringify({format:archive.format,version:archive.version,id:archive.id,ledger:archive.ledger,receiptHashes:item.receiptHashes||[],acknowledgedBits:item.acknowledgedBits||null,pendingChars:item.pendingChars,pendingCharacterCounts:item.pendingCharacterCounts},null,2)],{type:'application/json'})),link=element('a');link.href=url;link.download='台账-'+item.id+'.json';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}catch(error){MidaDiagnostics.report(error);setNotice(error.message);}finally{detail.disabled=false;}});row.append(download,detail);content.append(row);
  }
 }
@@ -866,20 +1100,26 @@ function updateSummary(){
   find('#loc-task-version').textContent='';find('#loc-snapshot').textContent='';find('#loc-progress-text').textContent='尚无翻译任务';find('#loc-progress-bar').style.width='0%';find('#loc-next').disabled=true;return;
  }
  const remaining=pending(task);find('#loc-title').textContent=taskDisplayName(task);find('#loc-count').textContent=`${new Set(task.entries.map(entry=>getPackageName(entry.key))).size} 个对话包；有效对话 ${task.entries.length} 条，需处理 ${remaining} 条。`;
- find('#loc-import-language').textContent='当前导入：'+[...new Set(tasks.map(item=>item.language))].map(languageLabel).join(' / ')+' · 文件 v'+fileVersion.revision;
+ find('#loc-import-language').textContent='当前导入：'+spaceLabel(task.language)+' · 文件 v'+(traditionalVersions[task.language]?.revision||fileVersion.revision);
  find('#loc-task-version').textContent='任务 v'+task.taskVersion;
  find('#loc-snapshot').textContent='导出时：'+({latest:'最新',outdated:'落后',unsupported:'未支持本地化'}[task.versionStatusAtExport]||'落后');
  find('#loc-progress-text').textContent=`已确认 ${task.entries.length-remaining} / ${task.entries.length} 条`;
  find('#loc-progress-bar').style.width=((task.entries.length-remaining)/task.entries.length*100)+'%';
- find('#loc-next').disabled=remaining===0;
+ const issueMode=state.filter==='issues';
+ find('#loc-next').textContent=issueMode?'下一条异常 ↓':'下一处待处理 ↓';
+ find('#loc-next').disabled=issueMode?!tasks.some(issueCount):remaining===0;
  updatePackageCounts();
 }
 const minigameGroupOpen=new Map();
 function renderTasks(){
  const filter=find('#loc-task-filter');filter.value=state.taskFilter;filter.disabled=!tasks.length;
  const list=find('#loc-tasks');list.replaceChildren();
- const visibleTasks=tasks.map((task,index)=>({task,index})).filter(({task})=>state.taskFilter==='imported'?importedCount(task)>0:state.taskFilter!=='pending'||pending(task)>0).sort((left,right)=>partNameOrder.compare(left.task.partName,right.task.partName)||left.index-right.index);
- if(tasks.length&&!visibleTasks.length){const empty=element('div','helper',state.taskFilter==='imported'?'没有待校验的译文。':'没有未修复的片段，所有片段均已确认。');empty.setAttribute('role','status');list.append(empty);}
+ const issueTasks=tasks.filter(issueCount),total=issueTasks.reduce((sum,task)=>sum+issueCount(task),0);
+ const quick=find('#loc-issues-only');quick.hidden=!total;quick.setAttribute('aria-pressed',String(state.taskFilter==='issues'));
+ quick.title=state.taskFilter==='issues'?'显示全部片段与对话':'只看有异常标记的片段与对话';
+ quick.replaceChildren(element('span','','异常译文 · '+total+' 条'),element('span','',issueTasks.length+' 个片段'));
+ const visibleTasks=tasks.map((task,index)=>({task,index})).filter(({task})=>state.taskFilter==='issues'?issueCount(task)>0:state.taskFilter==='imported'?importedCount(task)>0:state.taskFilter!=='pending'||pending(task)>0).sort((left,right)=>partNameOrder.compare(left.task.partName,right.task.partName)||left.index-right.index);
+ if(tasks.length&&!visibleTasks.length){const empty=element('div','helper',state.taskFilter==='issues'?'没有异常译文。':state.taskFilter==='imported'?'没有待校验的译文。':'没有未修复的片段，所有片段均已确认。');empty.setAttribute('role','status');list.append(empty);}
  const groups=new Map();
  const activeGroup=minigamePreviewKey(tasks[state.active]);
  visibleTasks.forEach(({task,index})=>{
@@ -901,7 +1141,13 @@ function renderTasks(){
   check.addEventListener('change',()=>{if(check.checked)state.selected.add(index);else state.selected.delete(index);updateSummary();changeSaved();});
   const button=element('button');button.setAttribute('aria-pressed',String(index===state.active));
   const title=element('div','taskname'),name=element('span','',moduleKey?minigameTableLabel(task):taskDisplayName(task));title.append(name);button.append(title);
-  const meta=element('div','taskmeta');const imported=importedCount(task);meta.append(element('span','',task.language+' · v'+task.taskVersion+' · '+task.entries.length+' 条'),element('span',imported?'imported-status':pending(task)?'pending':'confirmed',imported?imported+' 待校验':pending(task)?pending(task)+' 待处理':'全部已确认'));button.append(meta);
+  const meta=element('div','taskmeta');const imported=importedCount(task);meta.append(element('span','',task.language+' · v'+task.taskVersion+' · '+task.entries.length+' 条'),element('span',imported?'imported-status':pending(task)?'pending':'confirmed',imported?imported+' 待校验':pending(task)?pending(task)+' 待处理':'全部已确认'));const flagged=issueCount(task);
+  if(flagged){
+   meta.title=meta.textContent;
+   meta.firstElementChild.textContent=task.language+' · '+task.entries.length+' 条';
+   meta.lastElementChild.replaceWith(element('span','issue-count','异常 '+flagged+' 条'));
+  }
+  button.append(meta);
   button.addEventListener('click',()=>{state.active=index;state.cursor=-1;setNotice('');renderAll();changeSaved();find('#loc-sentences').scrollTop=0;});
   const choice=element('div','task-choice');
   choice.append(button);
@@ -916,17 +1162,50 @@ function renderTasks(){
  });
 }
 let entryPage=0,entryPageIdentity='',entryPageTarget=null,searchTimer=null;
+function setIssueFilter(enabled){
+ state.filter=state.taskFilter=enabled?'issues':'all';state.cursor=-1;state.search='';
+ if(enabled&&!issueCount(tasks[state.active])){
+  const first=tasks.filter(issueCount).sort((a,b)=>partNameOrder.compare(a.partName,b.partName))[0];
+  if(first)state.active=tasks.indexOf(first);
+ }
+ find('#loc-filter').value=state.filter;find('#loc-search').value='';
+ renderAll();find('#loc-sentences').scrollTop=0;find('#loc-tasks').scrollTop=0;changeSaved();
+}
+function matchesReview(entry,candidate){
+ if(state.filter==='issues')return LocalizationTranslationIssues.isPending(entry);
+ if(state.filter==='imported')return Boolean(candidate);
+ return editingEntries.has(entry)||state.filter==='all'||entry.review.state===state.filter;
+}
+function nextIssue(){
+ const ordered=tasks.slice().sort((a,b)=>partNameOrder.compare(a.partName,b.partName));
+ const start=ordered.indexOf(tasks[state.active]);
+ for(let offset=0;offset<=ordered.length;offset++){
+  const task=ordered[(start+offset)%ordered.length];
+  const next=task.entries.findIndex((entry,i)=>(offset!==0||i>state.cursor)&&LocalizationTranslationIssues.isPending(entry));
+  if(next<0)continue;
+  state.active=tasks.indexOf(task);state.cursor=next;entryPageTarget=next;state.search='';find('#loc-search').value='';
+  renderAll();changeSaved();
+  find('#loc-tasks .taskrow.active')?.scrollIntoView({block:'nearest'});
+  const card=find('#loc-entry-'+next);card?.scrollIntoView({block:'nearest'});
+  card?.querySelector('.issue-preview')?.click();
+  return true;
+ }
+ setIssueFilter(false);setNotice('本空间的异常译文已全部处理。');return false;
+}
+find('#loc-sentences').addEventListener('focusin',event=>{
+ if(event.target.matches('textarea:not([readonly])'))LocalizationFguiPreview.select(event.target,tasks[state.active]?.language,true);
+});
 function renderEntries(){
+ LocalizationFguiPreview.select(null);
  const list=find('#loc-sentences');list.replaceChildren();packageViews.clear();const task=tasks[state.active];
  if(!task){const empty=element('div','empty');empty.append(element('p','',workspaceStore.tutorial?'从教程面板开始练习':'将对话 ZIP 包拖入窗口'),element('p','helper',workspaceStore.tutorial?'使用专属教程包，真实 ZIP 请退出教程后导入。':'自动识别目标语言；首次导入新语言时自动创建对应空间。'));list.append(empty);return;}
  const pageIdentity=state.active+'|'+state.filter+'|'+state.search;if(pageIdentity!==entryPageIdentity){entryPage=0;entryPageIdentity=pageIdentity;}
  const search=state.search.toLocaleLowerCase(),matches=[];
- task.entries.forEach((entry,index)=>{const candidate=importedFor(task,entry);if(state.filter==='imported'?!candidate:!editingEntries.has(entry)&&state.filter!=='all'&&entry.review.state!==state.filter)return;if(search&&![entry.key,entry.speakerKey,LocalizationWorkspaceStore.speakerDisplayName(task,entry),entry.currentSource,entry.translation,sourceDraftFor(task,entry)??'',candidate?.editedTranslation??candidate?.translation??''].some(value=>value.toLocaleLowerCase().includes(search)))return;matches.push(index);});
+ task.entries.forEach((entry,index)=>{const candidate=importedFor(task,entry);if(!matchesReview(entry,candidate))return;if(search&&![entry.key,entry.speakerKey,LocalizationWorkspaceStore.speakerDisplayName(task,entry),entry.currentSource,entry.translation,sourceDraftFor(task,entry)??'',candidate?.editedTranslation??candidate?.translation??''].some(value=>value.toLocaleLowerCase().includes(search)))return;matches.push(index);});
  const pageSize=100,pages=Math.max(1,Math.ceil(matches.length/pageSize));if(entryPageTarget!==null){const offset=matches.indexOf(entryPageTarget);if(offset>=0)entryPage=Math.floor(offset/pageSize);entryPageTarget=null;}entryPage=Math.min(entryPage,pages-1);
  const navigation=()=>{const row=element('div','dialogline'),previous=element('button','','上一页'),next=element('button','','下一页'),label=element('span','','第 '+(entryPage+1)+' / '+pages+' 页 · 共 '+matches.length+' 句');previous.disabled=entryPage===0;next.disabled=entryPage===pages-1;previous.addEventListener('click',()=>{entryPage--;renderEntries();list.scrollTop=0;});next.addEventListener('click',()=>{entryPage++;renderEntries();list.scrollTop=0;});row.append(previous,label,next);return row;};if(pages>1)list.append(navigation());
  matches.slice(entryPage*pageSize,(entryPage+1)*pageSize).forEach(index=>{const entry=task.entries[index];
   const candidate=importedFor(task,entry);
-  if(state.filter==='imported'?!candidate:!editingEntries.has(entry)&&state.filter!=='all'&&entry.review.state!==state.filter)return;
 
   const packageName=getPackageName(entry.key);
   if(!packageViews.has(packageName)){
@@ -940,6 +1219,29 @@ function renderEntries(){
   const images=Object.hasOwn(task.dialogueReferenceImages??{},entry.key)?task.dialogueReferenceImages[entry.key]:null;
   const references=images?.length?dialogueReferenceButton(entry.key,images):null;
   const speaker=LocalizationWorkspaceStore.speakerDisplayName(task,entry);
+  const flagged=LocalizationTranslationIssues.isPending(entry);
+  function issueAction(){
+   const button=element('button','translation-issue-action',flagged?'恢复正常':'标为异常');
+   button.setAttribute('aria-label',button.textContent+' '+entry.key);
+   button.title=flagged?'确认译文和分行正确，清除待处理标记':'标记这条译文，方便稍后在本机复核';
+   button.addEventListener('click',()=>{
+    if(historyView||historyBusy||jsonBusy||importInProgress||switchingSpace||editingEntries.has(entry))return;
+    if(flagged){
+     if(!entry.translation.trim()||!LocalizationWorkspaceStore.acceptsTranslation(task,entry))return;
+     if(entry.translationIssue?.state==='pending')entry.translationIssue.state='resolved';
+     delete entry.localTranslationIssue;
+     entry.review={state:'confirmed',reason:''};
+    }else{
+     entry.localTranslationIssue={previousTranslation:entry.translation};
+     LocalizationTranslationIssues.setPending(entry);
+    }
+    state.cursor=index;changeSaved();setNotice('');
+    if(flagged&&state.filter==='issues')nextIssue();
+    else {renderEntries();updateSummary();renderTasks();}
+    saveConfirmedEntry(task,entry);
+   });
+   return button;
+  }
   if(!requiresWork(entry)&&!candidate){
    card.classList.add('compact-entry');card.tabIndex=-1;
    const source=speaker?speaker+'：'+entry.currentSource:entry.currentSource;
@@ -948,8 +1250,11 @@ function renderEntries(){
    edit.addEventListener('click',()=>{
     if(historyView||historyBusy)return;
     state.cursor=index;editingEntries.set(entry,{text:entry.translation});changeSaved();renderEntries();updateSummary();renderTasks();
+    find('#loc-text-'+index)?.focus({preventScroll:true});
    });
-   row.append(text);if(references)row.append(references);row.append(edit);card.append(row);
+   row.append(text);if(references)row.append(references);
+   if(!historyView&&LocalizationTranslationIssues.eligible(task)&&entry.translation.trim())row.append(issueAction());
+   row.append(edit);card.append(row);
    packageViews.get(packageName).body.append(card);return;
   }
   const header=element('header','entryhead');const tag=element('span','tag');
@@ -958,10 +1263,25 @@ function renderEntries(){
   if(references)header.append(references);
   const columns=element('div','columns');const source=element('div');source.append(element('p','source',entry.currentSource));
   const oldChinese=entry.localizationSourceAtExport;
-  if(oldChinese.trim()){const old=element('div','oldsource');old.append(element('div','label','旧本地化中文'),element('p','source',oldChinese));source.append(old);}
+  if(oldChinese.trim()&&oldChinese!==entry.currentSource){const old=element('div','oldsource');old.append(element('div','label','旧本地化中文'),element('p','source',oldChinese));source.append(old);}
   const target=element('div');const targetRow=element('div','translation-row');const translationContent=element('div','translation-content');const edit=element('button','','编辑');edit.id='loc-edit-'+index;targetRow.append(translationContent,edit);
   target.append(targetRow);columns.append(source,target);
   const issue=element('div','entry-issue');
+  const tools=element('div','issue-tools'),hint=element('span','label'),resolve=flagged&&!historyView?issueAction():null;
+  if(flagged){
+   card.classList.add('flagged');
+   const preview=element('button','issue-preview','预览');
+   preview.addEventListener('click',()=>{
+    const current=translationContent.querySelector('textarea, p');
+    if(current){state.cursor=index;LocalizationFguiPreview.select(current,task.language,true);}
+   });
+   const previous=entry.translationIssue?.state==='pending'?entry.translationIssue.previousTranslation:entry.localTranslationIssue?.previousTranslation;
+   tools.append(hint);
+   if(typeof previous==='string'&&previous){
+    const detail=element('details');detail.append(element('summary','','标记时译文'),element('p','',previous.replace(/\r\n?|\n|\\n/g,'↵\n')));tools.append(detail);
+   }
+   tools.append(preview);if(resolve)tools.append(resolve);
+  }
   const sourceDraft=sourceDraftFor(task,entry);
   let draftButton=null;
   if(sourceDraft!==null){
@@ -979,33 +1299,46 @@ function renderEntries(){
    translationContent.replaceChildren();const draft=editingEntries.get(entry);const isPending=entry.review.state!=='confirmed';
    if(draftButton)draftButton.hidden=Boolean(historyView||historyBusy)||!canApplySourceDraft(task,entry,true);
    tag.className='tag '+(candidate?'imported-status':draft?'muted':isPending?'pending':'confirmed');tag.textContent=candidate?'待校验':draft?'编辑中':isPending?'● 待处理':'✓ 已完成';
-   issue.textContent=isPending?(entry.review.reason||entry.issuesAtExport.map(value=>issueNames[value]).join(' · ')||'需要编辑处理'):'';
+   if(flagged){
+    tag.textContent=draft?'异常译文 · 编辑中':'异常译文';
+    hint.textContent=LocalizationFguiPreview.hasTrailingBreak(draft?.text??entry.translation)?'末尾有空行，请检查分行':'请在预览中检查分行';
+    if(resolve){
+     resolve.disabled=Boolean(draft)||!entry.translation.trim()||!LocalizationWorkspaceStore.acceptsTranslation(task,entry);
+     if(resolve.disabled)resolve.title='请先确定一条非空译文';
+    }
+   }
+   issue.textContent=isPending&&!flagged?(entry.review.reason||entry.issuesAtExport.map(value=>issueNames[value]).join(' · ')||'需要编辑处理'):'';
    edit.textContent=draft?'确定':'编辑';edit.className=draft?'primary':'';edit.disabled=Boolean(historyView)||Boolean(draft&&!LocalizationWorkspaceStore.acceptsTranslation(task,entry,draft.text));edit.hidden=Boolean(historyView);
    if(historyView){translationContent.append(element('p','translation-preview',draft?draft.text:entry.translation));}
    else if(draft){
-    const input=element('textarea');input.id='loc-text-'+index;input.setAttribute('aria-label',entry.key+' 译文');input.value=draft.text;input.placeholder='填写译文…';input.spellcheck=true;
+    const input=element('textarea');input.id='loc-text-'+index;input.setAttribute('aria-label',entry.key+' 译文');input.value=draft.text;input.rows=3;input.placeholder='填写译文…';input.spellcheck=true;
     input.addEventListener('focus',()=>{state.cursor=index;touchEditingEntry(entry);});
-    input.addEventListener('input',()=>{draft.text=input.value;touchEditingEntry(entry);edit.disabled=!LocalizationWorkspaceStore.acceptsTranslation(task,entry,draft.text);changeSaved();});translationContent.append(input);
+    input.addEventListener('input',()=>{draft.text=input.value;if(flagged)hint.textContent=LocalizationFguiPreview.hasTrailingBreak(draft.text)?'末尾有空行，请检查分行':'请在预览中检查分行';touchEditingEntry(entry);edit.disabled=!LocalizationWorkspaceStore.acceptsTranslation(task,entry,draft.text);changeSaved();});translationContent.append(input);
    }else translationContent.append(element('p','translation-preview'+(entry.translation.trim()?'':' muted'),entry.translation.trim()?entry.translation:LocalizationWorkspaceStore.allowsEmptyTranslation(task,entry)&&entry.review.state==='confirmed'?'（已确认留空）':'（未填写）'));
+   const preview=tools.querySelector('.issue-preview');
+   if(preview)preview.disabled=!draft&&!entry.translation.trim();
   };
   edit.addEventListener('click',()=>{
    if(historyView||historyBusy)return;
    state.cursor=index;const draft=editingEntries.get(entry);let addedRecord;
    if(draft){
     if(!LocalizationWorkspaceStore.acceptsTranslation(task,entry,draft.text))return;
-    try{addedRecord=LocalizationWorkload.confirmed(workLedger,task,{...entry,translation:draft.text},draft.before||{translation:entry.translation,state:entry.review.state},currentManifest,true,previousGlobalPart(task,entry));}
+    try{addedRecord=LocalizationWorkload.confirmed(ledgerFor(task.language),task,{...entry,translation:draft.text},draft.before||{translation:entry.translation,state:entry.review.state},currentManifest,true,previousGlobalPart(task,entry));}
     catch(error){MidaDiagnostics.report(error);setNotice(error.message);return;}
-    entry.translation=draft.text;entry.review.state='confirmed';editingEntries.delete(entry);candidateDirty.delete(candidate);importedTranslations.delete(LocalizationTranslationJson.key(task,entry));changeSaved();setNotice('');
+    entry.translation=draft.text;
+    if(LocalizationTranslationIssues.isPending(entry))LocalizationTranslationIssues.setPending(entry);
+    else entry.review={state:'confirmed',reason:''};
+    editingEntries.delete(entry);candidateDirty.delete(candidate);importedTranslations.delete(LocalizationTranslationJson.key(task,entry));changeSaved();setNotice('');
    }
    else {editingEntries.set(entry,{text:entry.translation});changeSaved();}
    if(draft)renderEntries();else renderTarget();
    updateSummary();renderTasks();
-   const moved=draft&&state.autoNext&&moveToNextPending(true);
+   const moved=draft&&!LocalizationTranslationIssues.isPending(entry)&&state.autoNext&&moveToNextPending(true);
    if(draft)saveConfirmedEntry(task,entry,addedRecord);
    if(moved)return;
    if(editingEntries.has(entry))translationContent.querySelector('textarea').focus();else (find('#loc-entry-'+index)||find('#loc-next')).focus({preventScroll:true});
   });
-  card.append(header,columns,issue);
+  card.append(header,columns,issue);if(flagged)card.append(tools);
   if(candidate){
    const imported=element('div','imported-translation'),row=element('div','translation-row'),text=element('div','translation-content');
    const label=element('label','label','待校验译文');label.title=candidate.fileName+' · '+new Date(candidate.importedAt).toLocaleString();label.htmlFor='loc-imported-text-'+index;
@@ -1020,9 +1353,12 @@ function renderEntries(){
   renderTarget();packageViews.get(packageName).body.append(card);
  });
  if(!matches.length)list.append(element('div','empty','没有符合筛选条件的对话。'));if(pages>1)list.append(navigation());
+ const draftInput=find('#loc-text-'+state.cursor)||list.querySelector('textarea[id^="loc-text-"]');
+ if(draftInput)LocalizationFguiPreview.select(draftInput,task.language,true);
  updatePackageCounts();
 }
 function moveToNextPending(openEditor=false){
+ if(state.filter==='issues')return nextIssue();
  if(historyView||historyBusy)openEditor=false;
  const task=tasks[state.active];if(!task)return false;
  const entries=task.entries;let next=entries.findIndex((entry,index)=>index>state.cursor&&requiresWork(entry));if(next<0)next=entries.findIndex(requiresWork);
@@ -1226,18 +1562,21 @@ async function confirmTranslations(task,action,selectTranslations){
   requireValue(taskIndex>=0,'当前任务已变化，请重新确认。');
   const translations=selectTranslations();
   requireValue(translations.length>0,'没有可确认的译文。');
-  const nextLedger={...workLedger,records:workLedger.records.slice()},savedEntries=[];
+  const ledger=ledgerFor(task.language);
+  const nextLedger={...ledger,records:ledger.records.slice()},savedEntries=[];
   for(const {entry,translation} of translations){
    const savedEntry={...structuredClone(entry),translation,review:{state:'confirmed',reason:''}},draft=editingEntries.get(entry);
    LocalizationWorkload.confirmed(nextLedger,task,savedEntry,draft?.before||{translation:entry.translation,state:entry.review.state},currentManifest,true,previousGlobalPart(task,entry));
+   if(LocalizationTranslationIssues.isPending(entry))LocalizationTranslationIssues.setPending(savedEntry);
    savedEntries.push(savedEntry);
   }
-  const targetStore=workspaceStore,records=nextLedger.records.slice(workLedger.records.length);
-  const delta={id:workLedger.id,countingRule:LocalizationWorkload.rule,records};
+  const targetStore=workspaceStore,records=nextLedger.records.slice(ledger.records.length);
+  const delta={id:ledger.id,countingRule:LocalizationWorkload.rule,records};
   const operation=saveQueue.catch(()=>{}).then(()=>targetStore.saveEntry({partName:task.partName,language:task.language},taskIndex,currentProjectId,savedEntries,entrySaveView(),delta));
   saveQueue=operation;
   const result=await operation;
-  workLedger=nextLedger;for(const record of records)savedWorkIds.add(record.id);
+  if(ledger===zhTwWorkLedger)zhTwWorkLedger=nextLedger;else workLedger=nextLedger;
+  for(const record of records)savedWorkIds.add(record.id);
   translations.forEach(({entry},index)=>{
    const candidateKey=LocalizationTranslationJson.key(task,entry);
    candidateDirty.delete(importedTranslations.get(candidateKey));
@@ -1274,7 +1613,8 @@ async function confirmSourceDrafts(task,entry=null){
 }
 find('#loc-apply-drafts').addEventListener('click',()=>{const task=tasks[state.active];if(task)confirmSourceDrafts(task);});
 find('#loc-minigame-video').addEventListener('click',()=>previewPlayer.toggleWholeVideo());
-find('#loc-video-library').addEventListener('click',()=>{const open=!previewPlayer.state.expanded;if(open)void videoLibrary.refresh(true);previewPlayer.expand(open);});
+for(const selector of ['#loc-video-library','#loc-more-videos'])
+ find(selector).addEventListener('click',()=>setVideoLibraryVisible(!videoLibraryVisible));
 find('#loc-close-preview').addEventListener('click',()=>previewPlayer.expand(false));
 find('#loc-global-video-edit').addEventListener('click',async()=>{
  const task=tasks[state.active];await videoLibrary.refresh();
@@ -1303,7 +1643,7 @@ async function exportExcel(){
  return runTranslationJson('导出 Excel',async()=>{
   await saveQueue;
   const selected=[...state.selected].sort((left,right)=>left-right).map(index=>tasks[index]);
-  const history=workspaceStore.translationHistory(currentProjectId,fileVersion.lineageId,workLedger);
+  const history=workspaceStore.translationHistory(currentProjectId,fileVersion.lineageId,workLedger,zhTwWorkLedger);
   const {bytes,entryCount,historicalCount,taskCount}=await LocalizationExcel.createWorkbook(selected,history);
   const summary=taskCount+' 个任务、'+entryCount+' 条（含 '+historicalCount+' 条旧版）；可按“状态”筛选，灰底为已被覆盖或已弃用内容。';
   const fileName='localization.'+selected[0].language+'.'+Date.now()+'.xlsx';
@@ -1318,13 +1658,24 @@ async function exportExcel(){
  });
 }
 find('#loc-excel-export').addEventListener('click',exportExcel);
-async function packet(mode){
- requireValue(tasks.length&&currentProjectId&&fileVersion&&state.selected.size,'请先导入 ZIP 并勾选交付任务。');
- const document={format:'mida-localization',formatVersion:1,projectId:currentProjectId,parentPackageId:currentPackageId,fileVersion:{...fileVersion,revision:Math.max(exportSequence,fileVersion.revision)},deliveryState:mode,tasks:[...state.selected].sort((left,right)=>left-right).map(index=>{
-  const {dialogueReferenceImages,videoReferences,...task}=tasks[index];
-  return structuredClone(task);
- })};
- const data=await LocalizationWorkload.makePacket(workLedger,document);
+function deliveryDocument(items,mode){
+ requireValue(items.length&&currentProjectId&&fileVersion,'请先导入 ZIP 并勾选交付任务。');
+ const language=items[0].language;
+ requireValue(items.every(task=>task.language===language),'每份交付 ZIP 只能包含一个来源语言代码。');
+ const sources=new Map(ledgerFor(language).sources.filter(source=>source.language===language).map(source=>[source.partName,source.packageId]));
+ const parents=new Set(items.map(task=>sources.get(task.partName)));
+ const parentPackageId=(parents.size===1&&parents.values().next().value)||sourceVersion(language)?.packageId||currentPackageId;
+ return {format:'mida-localization',formatVersion:1,projectId:currentProjectId,parentPackageId,
+  fileVersion:{...fileVersion,revision:Math.max(exportSequence,fileVersion.revision)},deliveryState:mode,
+  tasks:items.map(({dialogueReferenceImages,videoReferences,...task})=>{
+   const copy=structuredClone(task);
+   for(const entry of copy.entries)LocalizationTranslationIssues.forDelivery(entry);
+   return copy;
+  })};
+}
+async function packet(mode,items){
+ const document=deliveryDocument(items,mode);
+ const data=await LocalizationWorkload.makePacket(ledgerFor(items[0].language),document);
  exportSequence=Math.max(exportSequence,data.fileVersion.revision);changeSaved();
  await saveWorkspace();
  return data;
@@ -1363,16 +1714,38 @@ async function planMerge(incoming,checkpoint){
  if(incoming.task.taskVersion===previous.taskVersion){
   if(incoming.task.sourceHash!==previous.sourceHash||incoming.task.targetLocalizationHashAtExport!==previous.targetLocalizationHashAtExport)throw new Error('同一任务版本的内容标识不一致，未覆盖现有编辑。');
   const incomingByKey=new Map(incoming.task.entries.map(entry=>[entry.key,entry]));
-  const snapshotUpdates=[];
+  const snapshotUpdates=[],issueUpdates=[],translationUpdates=new Map();
+  let retained=0;
+  const {readyRecordIds}=incoming;
+  if(readyRecordIds)requireValue(incomingByKey.size===previous.entries.length,'同版本回传的词条数量不一致，未覆盖工作区。');
+  // 旧版有时只接收了回传的台账。相同记录仍由 mergeIncoming 逐项校验，额外的本机记录才阻止接续。
+  const localWork=readyRecordIds?new Set(ledgerFor(previous.language).records
+   .filter(item=>item.language===previous.language&&item.partName===previous.partName&&!readyRecordIds.has(item.id))
+   .map(item=>item.key)):null;
   for(const [entryIndex,entry] of previous.entries.entries()){
    if(entryIndex%256===0)await checkpoint();
    const next=incomingByKey.get(entry.key);
    if(next&&entry.draftTranslation!==next.draftTranslation)throw new Error('同一任务版本的草稿快照不一致，未覆盖现有编辑。');
-   if(!next||Object.hasOwn(entry,'englishTranslationAtExport')||!Object.hasOwn(next,'englishTranslationAtExport'))continue;
+   if(readyRecordIds){
+    requireValue(next&&['currentSource','speakerKey','speakerChineseName','localizationSourceAtExport','translationAtExport'].every(key=>entry[key]===next[key]),'同版本回传的来源与当前任务不一致，未覆盖工作区。');
+    if(next.review.state==='confirmed'&&(entry.review.state!=='confirmed'||entry.translation!==next.translation)){
+     // 旧版也可能已保留全文，只把确认状态重置为待处理。
+     if((entry.translation===entry.translationAtExport||entry.translation===next.translation)&&!editingEntries.has(entry)&&!importedFor(previous,entry)&&
+        !LocalizationTranslationIssues.isPending(entry)&&!entry.translationIssue&&!localWork.has(entry.key))
+      translationUpdates.set(entry.key,next.translation);
+     else retained++;
+    }
+   }
+   if(!next)continue;
+   if(LocalizationTranslationIssues.isNew(entry.translationIssue,next.translationIssue)){
+    requireValue(['currentSource','localizationSourceAtExport','translationAtExport'].every(field=>entry[field]===next[field]),'同一任务版本的异常译文来源不一致。');
+    issueUpdates.push({key:entry.key,translation:next.translation,translationIssue:next.translationIssue});
+   }
+   if(Object.hasOwn(entry,'englishTranslationAtExport')||!Object.hasOwn(next,'englishTranslationAtExport'))continue;
    if(['currentSource','localizationSourceAtExport','translationAtExport'].some(field=>entry[field]!==next[field]))throw new Error('同一任务版本的来源快照不一致，未补充旧英文。');
    snapshotUpdates.push({key:entry.key,englishTranslationAtExport:next.englishTranslationAtExport});
   }
-  return {index,previous,unchanged:true,snapshotUpdates,metadataUpdates};
+  return {index,previous,unchanged:true,snapshotUpdates,issueUpdates,metadataUpdates,translationUpdates,retained};
  }
  const previousByKey=new Map(previous.entries.map(entry=>[entry.key,entry]));
  const incomingKeys=new Set(incoming.task.entries.map(entry=>entry.key));
@@ -1383,7 +1756,7 @@ async function planMerge(incoming,checkpoint){
   if(entryIndex%256===0)await checkpoint();
   const entry=structuredClone(incomingEntry);merged.entries.push(entry);
   const old=previousByKey.get(entry.key);
-  if(!old){stats.added++;entry.review={state:'pending',reason:'新版新增对话，请填写译文'};continue;}
+  if(!old){stats.added++;if(!LocalizationTranslationIssues.isPending(entry))entry.review={state:'pending',reason:'新版新增对话，请填写译文'};continue;}
   const draft=editingEntries.get(old);const existingText=draft?.text??old.translation;
   const sameSource=old.currentSource===entry.currentSource&&old.speakerKey===entry.speakerKey;
   if(draft)drafts.push({key:entry.key,text:draft.text,before:{translation:draft.before?.translation??old.translation,state:old.currentSource===entry.currentSource?(draft.before?.state??old.review.state):'pending'}});
@@ -1396,9 +1769,37 @@ async function planMerge(incoming,checkpoint){
   if(LocalizationWorkspaceStore.acceptsTranslation(incoming.task,entry,existingText)){stats.reused++;entry.translation=existingText;entry.review={state:draft?'pending':old.review.state,reason:draft?'保留了尚未确定的编辑内容':old.review.reason};if(old.review.state==='pending'&&!draft)entry.review.reason=old.review.reason||old.issuesAtExport.map(issue=>issueNames[issue]).join(' · ');}
   else {if(draft)entry.translation=existingText;entry.review={state:'pending',reason:'译文仍未完成，请编辑后确定'};}
  }
+ for(const [entryIndex,entry] of merged.entries.entries()){
+  const previousEntry=previousByKey.get(entry.key);
+  if(previousEntry)LocalizationTranslationIssues.merge(previousEntry,incoming.task.entries[entryIndex],entry);
+ }
  const mergedByKey=new Map(merged.entries.map(entry=>[entry.key,entry]));
  for(const draft of drafts)mergedByKey.get(draft.key).translation=draft.before.translation;
  return {index,previous,merged,stats,drafts,unchanged:false};
+}
+// 缺少某个任务可能只是增量包。仅接受来源清单明确列出、能核对旧版身份的章级归档。
+function retiredChapters(manifest,incoming,sourcePackage,existing){
+ const list=manifest.retiredChapters;
+ if(list===undefined)return [];
+ requireValue(sourcePackage&&!manifest.delivery&&!manifest.workload&&Array.isArray(list)&&list.length<=1000,'章级归档清单只能随章节来源包导入。');
+ const names=new Set(),retired=[];
+ for(const item of list){
+  const name=item?.partName;
+  requireValue(validUnitName(name)&&!names.has(name)&&item.language===incoming[0].language&&
+   Number.isSafeInteger(item.lastTaskVersion)&&item.lastTaskVersion>0&&item.lastTaskVersion<manifest.fileVersion.revision&&
+   typeof item.sourceHash==='string'&&/^[0-9a-f]{64}$/.test(item.sourceHash)&&
+   incoming.some(task=>task.unitKind==='part'&&task.chapterName===name)&&!incoming.some(task=>task.partName===name),
+   '章级归档范围或旧版本身份无效。');
+  names.add(name);
+  const task=existing.find(task=>task.partName===name&&task.language===item.language);
+  if(!task)continue;
+  requireValue(task.unitKind==='chapter'&&task.sourceHash===item.sourceHash&&task.taskVersion<=item.lastTaskVersion,
+   name+' 的本机版本与归档声明不一致，未覆盖当前内容。');
+  requireValue(!task.entries.some(entry=>editingEntries.has(entry)||importedFor(task,entry)||LocalizationTranslationIssues.isPending(entry)),
+   name+' 含草稿、待校验或异常译文，请先完成复核后再归档。');
+  retired.push(task);
+ }
+ return retired;
 }
 function legacyGlobalFor(manifest,incoming){
  if(manifest.workload||manifest.projectId!==currentProjectId||manifest.fileVersion.lineageId!==fileVersion?.lineageId||
@@ -1515,12 +1916,24 @@ function ownsPreview(unit,partName,preview){
  if(preview?.mode==='video-only')return minigamePreviewKey(unit)===partName;
  return unit.unitKind==='chapter'?Boolean(unit.partName?.trim())&&preview?.map?.chapterName===unit.partName&&preview.map.events?.some(event=>event.sourceUnit===unit.partName):unit.partName===partName;
 }
+function sourceVersion(language){
+ if(isTraditional(language))return traditionalVersions[language];
+ return currentManifest&&{revision:currentManifest.fileVersion.revision,packageId:currentManifest.packageId,delivery:Boolean(currentManifest.workload)};
+}
 function canMergeOlderSourcePackage(manifest,incoming,isSourcePackage){
- if(!isSourcePackage||manifest.workload||!currentManifest||manifest.fileVersion.revision>=currentManifest.fileVersion.revision||
+ const language=incoming[0]?.language,previous=sourceVersion(language);
+ if(!isSourcePackage||manifest.workload||!previous||manifest.fileVersion.revision>=previous.revision||
   !incoming.length||incoming.some(task=>task.taskVersion!==manifest.fileVersion.revision))return false;
+ // 已经导入过的同一来源包可以补导，不倒退到旧清单，也不接受已被更新的任务。
+ const sources=ledgerFor(language).sources;
+ const samePackage=incoming.every(task=>sources.some(source=>source.language===language&&source.partName===task.partName&&
+  source.packageId===manifest.packageId&&source.revision===manifest.fileVersion.revision&&source.taskVersion===task.taskVersion)&&
+  tasks.some(existing=>existing.language===language&&existing.partName===task.partName&&existing.taskVersion===task.taskVersion&&
+   existing.sourceHash===task.sourceHash&&existing.targetLocalizationHashAtExport===task.targetLocalizationHashAtExport));
+ if(samePackage)return true;
  const minigame=task=>Boolean(minigamePreviewKey(task));
  const matchesScope=[minigame,LocalizationWorkspaceStore.isGlobalTask].find(scope=>incoming.every(scope));
- return Boolean(matchesScope&&!tasks.some(task=>matchesScope(task)&&task.taskVersion>manifest.fileVersion.revision));
+ return Boolean(matchesScope&&!tasks.some(task=>task.language===language&&matchesScope(task)&&task.taskVersion>manifest.fileVersion.revision));
 }
 function validateManifest(value,checkCurrent=true,incoming=[],isSourcePackage=false){
  requireValue(value&&value.format==='mida-localization-manifest','压缩包缺少有效的版本清单，请选择 Unity 导出的 ZIP。');
@@ -1531,10 +1944,11 @@ function validateManifest(value,checkCurrent=true,incoming=[],isSourcePackage=fa
  requireValue(!currentProjectId||value.projectId===currentProjectId,'这是另一个项目的清单，不能覆盖当前翻译任务。');
  requireValue(!currentManifest||value.fileVersion.lineageId===currentManifest.fileVersion.lineageId,'版本谱系不同，不能自动合并。');
  // An editor delivery ZIP has its own revision; the old task still carries its Unity source version.
- const legacy=currentManifest?.workload&&legacyGlobalFor(value,incoming);
+ const previous=sourceVersion(incoming[0]?.language);
+ const legacy=previous?.delivery&&legacyGlobalFor(value,incoming);
  const afterLegacySource=legacy&&value.fileVersion.revision>legacy.taskVersion;
- requireValue(!currentManifest||afterLegacySource||value.fileVersion.revision>=currentManifest.fileVersion.revision||canMergeOlderSourcePackage(value,incoming,isSourcePackage),'清单版本落后，未覆盖当前任务。');
- requireValue(!currentManifest||afterLegacySource||value.fileVersion.revision!==currentManifest.fileVersion.revision||value.packageId===currentManifest.packageId,'相同清单版本对应不同包，未覆盖当前任务。');
+ requireValue(!previous||afterLegacySource||value.fileVersion.revision>=previous.revision||canMergeOlderSourcePackage(value,incoming,isSourcePackage),'清单版本落后，未覆盖当前任务。');
+ requireValue(!previous||afterLegacySource||value.fileVersion.revision!==previous.revision||value.packageId===previous.packageId,'相同清单版本对应不同包，未覆盖当前任务。');
  }
  requireValue(Array.isArray(value.assets)&&value.assets.length>0&&value.assets.length<=600,'清单资产列表为空或超出上限。');
  const paths=new Set(),ids=new Set(),parts=new Set(),media=new Map();
@@ -1594,6 +2008,10 @@ function validatePreviewReferences(result,manifest,incomingTasks){
  }
  requireValue(Object.keys(incoming).length===Object.keys(references).length,'存在未声明的视频引用。');return references;
 }
+function isReadyDelivery(manifest,header){
+ return Boolean(manifest.workload&&manifest.delivery&&header?.deliveryState==='ready'&&
+  typeof header.parentPackageId==='string'&&header.parentPackageId.trim());
+}
 async function validateDialogueData(data,manifest,taskKeys,asset,checkpoint){
  requireValue(data&&data.format==='mida-localization'&&data.formatVersion===1&&!data.demo,'不支持的对话数据格式。');
  requireValue(data.projectId===manifest.projectId&&data.packageId===manifest.packageId&&validVersion(data.fileVersion)&&data.fileVersion.lineageId===manifest.fileVersion.lineageId&&data.fileVersion.revision===manifest.fileVersion.revision,'数据文件与清单的项目、版本或包标识不一致。');
@@ -1614,7 +2032,9 @@ async function validateDialogueData(data,manifest,taskKeys,asset,checkpoint){
   requireValue(Number.isSafeInteger(task.taskVersion)&&task.taskVersion>0&&validHash(task.sourceHash)&&(validHash(task.targetLocalizationHashAtExport)||task.targetLocalizationHashAtExport===null),'任务版本或来源哈希无效。');
   requireValue(['latest','outdated','unsupported'].includes(task.versionStatusAtExport)&&typeof task.reviewAllRequired==='boolean','任务版本状态无效。');
   requireValue(Array.isArray(task.entries)&&task.entries.length>0&&task.entries.length<=100000,'词条列表为空或超出上限。');
-  const keys=new Set(),legacyDelivery=manifest.workload&&isLegacyGlobal(task);
+  // 已交付包中的 issuesAtExport 描述原始需求。只有完整验证的 ready 交付可保留译者确认。
+  const ready=isReadyDelivery(manifest,data);
+  const keys=new Set(),keepReview=ready||(manifest.workload&&isLegacyGlobal(task));
   for(const [entryIndex,entry] of task.entries.entries()){
    if(entryIndex%256===0)await checkpoint();
    requireValue(entry&&typeof entry.key==='string'&&entry.key&&!keys.has(entry.key),'词条 key 缺失或重复。');keys.add(entry.key);
@@ -1624,7 +2044,9 @@ async function validateDialogueData(data,manifest,taskKeys,asset,checkpoint){
    requireValue(Number.isSafeInteger(entry.order)&&entry.order>=0&&entry.dialoguePackage===getPackageName(entry.key),'词条顺序或对话包标识无效。');
    requireValue(Array.isArray(entry.issuesAtExport)&&entry.issuesAtExport.every(issue=>typeof issue==='string')&&entry.review&&['pending','confirmed'].includes(entry.review.state),'词条复核状态无效。');
    requireValue(entry.review.reason===undefined||typeof entry.review.reason==='string','词条原因必须是文本。');
-   if(!LocalizationWorkspaceStore.acceptsTranslation(task,entry)||(!legacyDelivery&&(task.reviewAllRequired||entry.issuesAtExport.length)))entry.review={state:'pending',reason:entry.review.reason||'需要编辑后确定'};
+   if(ready)requireValue(entry.review.state==='confirmed'&&LocalizationWorkspaceStore.acceptsTranslation(task,entry),'已完成交付含未确认的译文，未覆盖工作区。');
+   LocalizationTranslationIssues.normalize(task,entry,ready);
+   if(!LocalizationWorkspaceStore.acceptsTranslation(task,entry)||(!keepReview&&(task.reviewAllRequired||entry.issuesAtExport.length)))entry.review={state:'pending',reason:entry.review.reason||'需要编辑后确定'};
   }
   requireValue(task.targetLocalizationHashAtExport!==null||(task.versionStatusAtExport==='unsupported'&&task.reviewAllRequired&&task.entries.every(entry=>entry.issuesAtExport.includes('missing_localization_file')||entry.issuesAtExport.includes('missing_language_column'))),'译文哈希缺失但没有对应的目标文件或语言列缺失标记。');
   if(Object.hasOwn(data,'dialogueReferenceImages')){
@@ -1639,7 +2061,7 @@ function showVersionImport(initialFile){
  if(workspaceStore.tutorial){setNotice('真实 ZIP 不会导入教程空间。请退出教程后导入真实 ZIP。');return;}
  if(jsonBusy||historyView||historyBusy||importInProgress||exporting||switchingSpace||clearingCache||appUpdateInstalling||updateDialogActive||!storageReady){setNotice('请先返回当前最新版本，并等待当前操作完成后导入。');return;}
  let importStore=workspaceStore,targetSpace=null;
- const content=openDialog(tasks.length?'导入新版本':'导入 ZIP');let manifest=null,loaded=null,loadToken=0,mediaImportToken=null,incomingPreviews=Object.create(null),wireFingerprint=null,sourcePackage=false,videoBundle=false;
+ const content=openDialog(tasks.length?'导入新版本':'导入 ZIP');let manifest=null,loaded=null,loadToken=0,mediaImportToken=null,incomingPreviews=Object.create(null),wireFingerprint=null,sourcePackage=false,readyRecordIds=null,videoBundle=false;
  let cancelled=false,committing=false,busy=true,requestId=null,unlisten=null,pollTimer=null,parser=null,rejectParse=null,disposed=false,unlocked=false,cancelCompletion=null;
  const savedInert=new Map([...root.children].filter(child=>child.id!=='loc-overlay').map(child=>[child,child.inert]));
  const unlock=()=>{if(unlocked)return;unlocked=true;for(const [child,inert] of savedInert)child.inert=inert;root.removeAttribute('aria-busy');find('#loc-close').disabled=false;importInProgress=false;cancelActiveImport=null;};
@@ -1655,7 +2077,19 @@ function showVersionImport(initialFile){
  const progress=element('progress');progress.max=100;progress.value=0;progress.style.cssText='width:100%;height:16px;accent-color:var(--loc-blue)';progress.setAttribute('aria-label','导入进度');
  const progressText=element('p','helper','准备导入 · 0%');progressText.setAttribute('role','status');progressText.setAttribute('aria-live','polite');
  const report=(value,text)=>{if(cancelled)return;progress.value=Math.max(progress.value,value);progressText.textContent=text+' · '+Math.floor(progress.value)+'%';};
- const checkpoint=async()=>{await new Promise(resolve=>setTimeout(resolve,0));if(cancelled)throw new Error('导入已取消');};
+ // 后台窗口会把连续的零延时定时器延长到秒级。按时间片让出主线程，取消仍在每个检查点生效。
+ let lastYield=performance.now();
+ const checkpoint=async()=>{
+  if(!cancelled&&performance.now()-lastYield>=12){
+   await new Promise(resolve=>{
+    const {port1,port2}=new MessageChannel();
+    port1.onmessage=()=>{port1.close();port2.close();resolve();};
+    port2.postMessage(null);
+   });
+   lastYield=performance.now();
+  }
+  if(cancelled)throw new Error('导入已取消');
+ };
  const stopParser=()=>{parser?.terminate();parser=null;if(rejectParse){rejectParse(new Error('导入已取消'));rejectParse=null;}};
  const parsePart=(text,sha256)=>new Promise((resolve,reject)=>{
   if(cancelled){reject(new Error('导入已取消'));return;}
@@ -1684,9 +2118,22 @@ function showVersionImport(initialFile){
   catch(error){MidaDiagnostics.report(error);if(requestId!==watchedId)return;if(!cancelled)progressText.textContent='等待导入服务响应…';}
   if(busy&&!cancelled)pollTimer=setTimeout(watchProgress,250);
  };
- const createPlans=async(start=75,end=80)=>{const plans=[];for(const [index,task] of loaded.entries()){await checkpoint();plans.push(currentProjectId?await planMerge({task},checkpoint):{index:-1,merged:await cloneImportTask(task,checkpoint),unchanged:false,stats:{reused:0,changed:0,added:task.entries.length,removed:0,unfinished:0,conflicts:0}});report(start+(end-start)*(index+1)/loaded.length,'计算片段合并');}return plans;};
+ const createPlans=async(start=75,end=80)=>{
+  const plans=[];
+  for(const [index,task] of loaded.entries()){
+   await checkpoint();
+   plans.push(currentProjectId?await planMerge({task,readyRecordIds},checkpoint):{
+    index:-1,merged:await cloneImportTask(task,checkpoint),unchanged:false,
+    stats:{reused:0,changed:0,added:task.entries.length,removed:0,unfinished:0,conflicts:0}
+   });
+   report(start+(end-start)*(index+1)/loaded.length,'计算片段合并');
+  }
+  return plans;
+ };
  const describe=async()=>{
   const plans=await createPlans(),split=await planGlobalSplit(legacyGlobalFor(manifest,loaded),loaded,plans,checkpoint);preview.replaceChildren();
+  const retired=retiredChapters(manifest,loaded,sourcePackage,tasks);
+  if(retired.length)preview.append(element('p','helper','将归档空章级任务 '+retired.map(task=>task.partName).join('、')+'，旧译文保存在「章级任务归档前」备份中。剧情片段照常保留。'));
   if(split){
    preview.append(element('p','helper',globalSplitSummary(split)));
    for(const [label,keys] of [['原文或发言人变化',split.changed],['编辑冲突',split.conflicts],['多个归属',split.ambiguous],['缺少归属',split.missing]]){
@@ -1694,7 +2141,7 @@ function showVersionImport(initialFile){
    }
   }
   for(let index=0;index<plans.length;index++){
-   const plan=plans[index],task=loaded[index];const text=plan.unchanged?'版本相同，保留已有编辑'+(plan.snapshotUpdates.length?' · 补充 '+plan.snapshotUpdates.length+' 条旧英文快照':''):`复用 ${plan.stats.reused} · 变化 ${plan.stats.changed} · 新增 ${plan.stats.added} · 移出 ${plan.stats.removed} · 冲突 ${plan.stats.conflicts}`;
+   const plan=plans[index],task=loaded[index];const text=plan.unchanged?'版本相同，保留已有编辑'+(plan.translationUpdates.size?' · 接续 '+plan.translationUpdates.size+' 条已确认回传':'')+(plan.retained?' · 保留 '+plan.retained+' 条本机内容':'')+(plan.snapshotUpdates.length?' · 补充 '+plan.snapshotUpdates.length+' 条旧英文快照':'')+(plan.issueUpdates.length?' · 更新 '+plan.issueUpdates.length+' 条异常译文':''):`复用 ${plan.stats.reused} · 变化 ${plan.stats.changed} · 新增 ${plan.stats.added} · 移出 ${plan.stats.removed} · 冲突 ${plan.stats.conflicts}`;
    preview.append(element('p','helper',taskDisplayName(task)+' / '+languageLabel(task.language)+'：'+text));
   }
   preview.append(element('p','helper','全部文件校验通过。'+(tasks.length?'导入前备份译文。':'当前为空白，跳过导入前备份，导入成功后建立首份备份。')+'纯文本更新保留已导入的视频。'));
@@ -1746,6 +2193,7 @@ function showVersionImport(initialFile){
     const data=await parsePart(text,nativeApp?null:asset.sha256);
     sourcePackage=sourcePackage&&!Object.hasOwn(data,'parentPackageId');
     if(manifest.workload&&Array.isArray(data.tasks)){
+     if(wireHeader)requireValue(wireHeader.parentPackageId===data.parentPackageId&&wireHeader.deliveryState===data.deliveryState,'交付包的来源或交付状态不一致。');
      wireHeader={parentPackageId:data.parentPackageId,deliveryState:data.deliveryState};
      wireHashes.push(...await LocalizationWorkload.hashTasks(data.tasks));
      const stats=LocalizationWorkload.progress(data.tasks,undefined,manifest.workload.countingRule);wireProgress.progressChars+=stats.progressChars;wireProgress.totalChars+=stats.totalChars;if(stats.totalCharacterCounts)for(const name of ['lao','khmer','myanmar']){wireProgress.progressCharacterCounts[name]+=stats.progressCharacterCounts[name];wireProgress.totalCharacterCounts[name]+=stats.totalCharacterCounts[name];}
@@ -1759,6 +2207,8 @@ function showVersionImport(initialFile){
    requireValue(allTasks.reduce((count,task)=>count+task.entries.length,0)<=100000,'本次导入超过 100000 条对话。');
    incomingPreviews=validatePreviewReferences(result,manifest,allTasks);
    LocalizationWorkload.validatePackage(manifest,allTasks,manifest.workload?wireProgress:null);
+   readyRecordIds=isReadyDelivery(manifest,wireHeader)?new Set(manifest.workload.records.map(record=>record.id)):null;
+   retiredChapters(manifest,allTasks,sourcePackage,[]);
    const destination=await importSpaceFor(languages[0]);await checkpoint();
    if(destination!==workspaceStore.spaceId)targetSpace=destination;
    else{validateSpaceTasks(allTasks);validateManifest(manifest,true,allTasks,sourcePackage);}
@@ -1768,6 +2218,7 @@ function showVersionImport(initialFile){
    if(targetSpace!==null){
     const exists=targetSpace===''||knownSpaces.has(targetSpace);
     preview.replaceChildren(element('p','helper','此 ZIP 的目标语言为 '+languageLabel(languages[0])+'。确认导入后将自动'+(exists?'切换到对应空间并合并':'创建并切换到对应语言空间')+'；已有空间仍按项目身份与版本校验，不覆盖其他语言的数据。取消不会更改任何空间。'));
+    if(manifest.retiredChapters?.length)preview.append(element('p','helper','将核对 '+manifest.retiredChapters.map(item=>item.partName).join('、')+' 的旧章级任务。匹配时保留专用备份并归档，不影响剧情片段。'));
     apply.textContent='导入到目标语言空间';apply.disabled=false;
    }else await describe();
    report(80,'校验完成，等待确认导入');
@@ -1788,8 +2239,8 @@ function showVersionImport(initialFile){
     progress.removeAttribute('value');progressText.textContent='正在保存到视频库…';
     const result=await importStore.publishVideos(mediaImportToken,manifest.projectId);
     committed=true;mediaImportToken=null;unlock();closeDialog();
-    await videoLibrary.refresh(true);
-    previewPlayer.expand(true);setNotice(result?.cleanupPending?'视频已导入视频库，暂存清理将在服务重启时重试。':'视频已导入视频库。');
+    await setVideoLibraryVisible(true);
+    setNotice(result?.cleanupPending?'视频已导入视频库，暂存清理将在服务重启时重试。':'视频已导入视频库。');
     return;
    }
    requireValue(loaded&&manifest,'请先读取完整版本。');report(81,'备份原工作区');await checkpoint();const saved=await saveWorkspace('导入新版本前',null,true);await checkpoint();if(saved?.mediaWarning)throw new Error(saved.mediaWarning);
@@ -1805,13 +2256,44 @@ function showVersionImport(initialFile){
     else await importStore.mediaRequest('relocate',{token:mediaImportToken,spaceId:targetSpace});
     importStore=targetStore;
    }else{validateSpaceTasks(loaded);validateManifest(manifest,true,loaded,sourcePackage);}
+   await validateIssueParts(loaded,manifest.projectId,checkpoint);
    const plans=await createPlans(86,91),split=await planGlobalSplit(legacyGlobalFor(manifest,loaded),loaded,plans,checkpoint);await checkpoint();
-   const mergedCapacity=currentProjectId?tasks.filter(task=>task!==split?.legacy&&!loaded.some(incoming=>incoming.partName===task.partName&&incoming.language===task.language)).concat(loaded):loaded;LocalizationWorkspaceStore.validateCapacity({tasks:mergedCapacity});
-   const nextLedger=await LocalizationWorkload.mergeIncoming(workLedger,manifest,loaded,wireFingerprint);
+   const retired=retiredChapters(manifest,loaded,sourcePackage,tasks);
+   const mergedCapacity=currentProjectId?tasks.filter(task=>task!==split?.legacy&&!retired.includes(task)&&!loaded.some(incoming=>incoming.partName===task.partName&&incoming.language===task.language)).concat(loaded):loaded;LocalizationWorkspaceStore.validateCapacity({tasks:mergedCapacity});
+   const language=loaded[0].language;
+   const secondTraditional=isTraditional(language)&&tasks.length&&!tasks.some(task=>task.language===language);
+   const importLedger=secondTraditional?LocalizationWorkload.create():ledgerFor(language);
+   const nextLedger=await LocalizationWorkload.mergeIncoming(importLedger,manifest,loaded,wireFingerprint);
+   if(secondTraditional||zhTwWorkLedger){
+    const other=ledgerFor(language==='tc'?'zh_tw':'tc');
+    requireValue(nextLedger.id!==other.id,'不同的繁中来源不能共用同一台账身份。');
+   }
+   if(retired.length){
+    report(91,'备份待归档的章级译文');
+    const backup=await saveWorkspace('章级任务归档前',null,true);
+    requireValue(backup&&!backup.mediaWarning,backup?.mediaWarning||'没有建立归档前备份，已取消导入。');
+    await checkpoint();
+   }
    if(split){report(91,'保护全局通用分表前备份');const backup=await saveWorkspace(globalSplitBackup,null,true);if(backup?.mediaWarning)throw new Error(backup.mediaWarning);await checkpoint();}
    const nextTasks=currentProjectId?tasks.slice():[];const selected=currentProjectId?new Set(state.selected):new Set();let active=0;
    const appliedIndexes=[];
-   for(const [planIndex,plan] of plans.entries()){await checkpoint();report(92+2*(planIndex+1)/plans.length,'应用片段 '+(planIndex+1)+' / '+plans.length);const index=plan.index<0?nextTasks.length:plan.index;appliedIndexes.push(index);active=index;if(plan.unchanged){Object.assign(nextTasks[index],plan.metadataUpdates);const updates=new Map(plan.snapshotUpdates.map(entry=>[entry.key,entry.englishTranslationAtExport]));for(const [entryIndex,entry] of nextTasks[index].entries.entries()){if(entryIndex%256===0)await checkpoint();if(updates.has(entry.key))entry.englishTranslationAtExport=updates.get(entry.key);}continue;}nextTasks[index]=plan.merged;selected.add(index);}
+   for(const [planIndex,plan] of plans.entries()){
+    await checkpoint();report(92+2*(planIndex+1)/plans.length,'应用片段 '+(planIndex+1)+' / '+plans.length);
+    const index=plan.index<0?nextTasks.length:plan.index;appliedIndexes.push(index);active=index;
+    if(!plan.unchanged){nextTasks[index]=plan.merged;selected.add(index);continue;}
+    Object.assign(nextTasks[index],plan.metadataUpdates);
+    const snapshots=new Map(plan.snapshotUpdates.map(entry=>[entry.key,entry.englishTranslationAtExport]));
+    const issues=new Map(plan.issueUpdates.map(entry=>[entry.key,entry]));
+    for(const [entryIndex,entry] of nextTasks[index].entries.entries()){
+     if(entryIndex%256===0)await checkpoint();
+     if(snapshots.has(entry.key))entry.englishTranslationAtExport=snapshots.get(entry.key);
+     if(plan.translationUpdates.has(entry.key)){
+      entry.translation=plan.translationUpdates.get(entry.key);
+      entry.review={state:'confirmed',reason:''};
+     }
+     if(issues.has(entry.key))LocalizationTranslationIssues.merge(entry,issues.get(entry.key),entry);
+    }
+   }
    if(!currentProjectId)editingEntries.clear();else plans.forEach(plan=>{if(!plan.unchanged&&plan.previous)plan.previous.entries.forEach(entry=>editingEntries.delete(entry));});
    for(const plan of plans){if(!plan.drafts?.length)continue;const byKey=new Map(plan.merged.entries.map(entry=>[entry.key,entry]));for(const draft of plan.drafts)editingEntries.set(byKey.get(draft.key),{text:draft.text,before:draft.before});}
    if(split){
@@ -1824,20 +2306,41 @@ function showVersionImport(initialFile){
      if(update.candidate)importedTranslations.set(LocalizationTranslationJson.key(task,entry),update.candidate);
     }
     split.legacy.entries.forEach(entry=>editingEntries.delete(entry));
-    const removed=nextTasks.indexOf(split.legacy),remaining=[...selected].filter(index=>index!==removed);
-    nextTasks.splice(removed,1);if(active>removed)active--;
-    selected.clear();for(const index of remaining)selected.add(index>removed?index-1:index);
     state.globalSplitTargets=Object.fromEntries(split.targets);
    }
+   const archived=new Set(retired);
+   if(split)archived.add(split.legacy);
+   if(archived.size){
+    const keep=new Set();let end=0;
+    for(let index=0;index<nextTasks.length;index++){
+     if(archived.has(nextTasks[index]))continue;
+     if(active===index)active=end;
+     if(selected.has(index))keep.add(end);
+     nextTasks[end++]=nextTasks[index];
+    }
+    nextTasks.length=end;selected.clear();for(const index of keep)selected.add(index);
+   }
    const keepCurrentManifest=canMergeOlderSourcePackage(manifest,loaded,sourcePackage);
-   tasks.splice(0,tasks.length,...nextTasks);workLedger=nextLedger;currentProjectId=manifest.projectId;
-   if(!keepCurrentManifest){currentManifest=structuredClone(manifest);currentPackageId=manifest.packageId;fileVersion={...manifest.fileVersion};}
+   tasks.splice(0,tasks.length,...nextTasks);currentProjectId=manifest.projectId;
+   if(secondTraditional&&language==='tc')zhTwWorkLedger=workLedger;
+   if(language==='zh_tw'&&(secondTraditional||zhTwWorkLedger))zhTwWorkLedger=nextLedger;
+   else workLedger=nextLedger;
+   if(!keepCurrentManifest&&isTraditional(language)){
+    traditionalVersions[language]={revision:manifest.fileVersion.revision,packageId:manifest.packageId,delivery:Boolean(manifest.workload)};
+   }
+   if(!keepCurrentManifest&&(!isTraditional(language)||Object.values(traditionalVersions).every(head=>head.revision<=manifest.fileVersion.revision))){
+    currentManifest=structuredClone(manifest);currentPackageId=manifest.packageId;fileVersion={...manifest.fileVersion};
+   }
    pruneImportedTranslations();
    for(const [partName,reference] of Object.entries(incomingPreviews))previews[partName]=reference;
    for(const partName of Object.keys(previews))if(!tasks.some(task=>ownsPreview(task,partName,previews[partName])))delete previews[partName];
+   if(state.taskFilter==='issues')state.taskFilter='all';
    state.active=active;state.selected=selected;state.filter='all';state.search='';state.cursor=-1;find('#loc-filter').value='all';find('#loc-search').value='';
    await checkpoint();committing=true;cancel.disabled=true;find('#loc-close').disabled=true;progress.removeAttribute('value');progressText.textContent='正在原子保存，请稍候；此阶段不能取消。';await new Promise(resolve=>setTimeout(resolve,0));
-   changeSaved();const record=await saveWorkspace('导入新版本后',mediaImportToken);committed=true;mediaImportToken=null;progress.value=100;progressText.textContent='导入完成 · 100%';unlock();if(workspaceStore.spaceId)knownSpaces.add(workspaceStore.spaceId);else originalSpaceLanguage=loaded[0].language;rememberSpaces();renderAll();if(Object.keys(incomingPreviews).length)void videoLibrary.refresh(true);closeDialog();find('#loc-sentences').scrollTop=0;setNotice((split?globalSplitSummary(split):'版本导入完成并已自动保存到 '+languageLabel(loaded[0].language)+' 空间。备份可恢复译文。')+(record.mediaWarning?' '+record.mediaWarning:''));
+   changeSaved();const record=await saveWorkspace('导入新版本后',mediaImportToken);committed=true;mediaImportToken=null;progress.value=100;progressText.textContent='导入完成 · 100%';unlock();if(workspaceStore.spaceId)knownSpaces.add(workspaceStore.spaceId);else originalSpaceLanguage=loaded[0].language;rememberSpaces();renderAll();if(Object.keys(incomingPreviews).length)void videoLibrary.refresh(true);closeDialog();find('#loc-sentences').scrollTop=0;
+   const summary=split?globalSplitSummary(split):'版本导入完成并已自动保存到 '+spaceLabel(loaded[0].language)+' 空间。备份可恢复译文。';
+   const archiveNotice=retired.length?' 已归档 '+retired.map(task=>task.partName).join('、')+' 章级译文，可在历史记录中查看。':'';
+   setNotice(summary+archiveNotice+(record.mediaWarning?' '+record.mediaWarning:''));
   }catch(error){MidaDiagnostics.report(error);
    if(committed){unlock();closeDialog();setNotice('数据已导入并保存，界面刷新失败，请重新打开应用：'+error.message);return;}
    if(workspaceChanged){workspaceStore=sourceStore;restoreWorkspace(previous);loaded=null;}
@@ -1858,17 +2361,26 @@ async function exportPackage(data,allowUnresolved=false){
  if(currentProjectId){
   if(nativeApp){
    const result=await invokeNative('export_package',{document:data,allowUnresolved});
-   setNotice(result?'导出成功：'+result.path+'。请将此 ZIP 交给 Unity 导入。':'已取消导出，编辑内容保持不变。');return;
+   setNotice(result?'导出成功：'+result.path+'。请将此 ZIP 交给 Unity 导入。':'已取消导出，编辑内容保持不变。');return result?.path;
   }
   const response=await fetch('/api/export',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({document:data,allowUnresolved})});
   const result=await response.json();if(!response.ok)throw new Error(result.error||'本地导出失败');
-  setNotice('导出成功：'+result.path+'。请将此压缩包交给 Unity 导入，无需解压。');return;
+  setNotice('导出成功：'+result.path+'。请将此压缩包交给 Unity 导入，无需解压。');return result.path;
  }
  throw new Error('请先导入 Unity 导出的 ZIP 压缩包');
 }
 find('#loc-search').addEventListener('input',event=>{state.search=event.target.value;clearTimeout(searchTimer);searchTimer=setTimeout(renderEntries,180);changeSaved();});
-find('#loc-filter').addEventListener('change',event=>{state.filter=event.target.value;renderEntries();changeSaved();});
-find('#loc-task-filter').addEventListener('change',event=>{state.taskFilter=event.target.value;renderTasks();changeSaved();});
+find('#loc-issues-only').addEventListener('click',()=>setIssueFilter(state.taskFilter!=='issues'));
+find('#loc-filter').addEventListener('change',event=>{
+ if(event.target.value==='issues'){setIssueFilter(true);return;}
+ if(state.taskFilter==='issues'){state.taskFilter='all';renderTasks();}
+ state.filter=event.target.value;renderEntries();updateSummary();changeSaved();
+});
+find('#loc-task-filter').addEventListener('change',event=>{
+ if(event.target.value==='issues'){setIssueFilter(true);return;}
+ if(state.filter==='issues'){state.filter='all';find('#loc-filter').value='all';renderEntries();updateSummary();}
+ state.taskFilter=event.target.value;renderTasks();changeSaved();
+});
 find('#loc-all').addEventListener('change',event=>{state.selected=event.target.checked?new Set(tasks.map((task,index)=>index)):new Set();renderTasks();updateSummary();changeSaved();});
 find('#loc-collapse').addEventListener('click',()=>{state.menu=!state.menu;renderAll();changeSaved();});
 function attemptManualSave(){
@@ -1893,16 +2405,30 @@ async function attemptExport(allowUnresolved=false){
  if(jsonBusy||exporting||historyView||historyBusy||importInProgress||switchingSpace||clearingCache||appUpdateInstalling||updateDialogActive)return;
  if(!state.selected.size){setNotice('请先勾选要导出的任务。');return;}
  if(jumpToLatestDraft())return;
- const unresolved=[...state.selected].reduce((count,index)=>count+tasks[index].entries.filter(entry=>entry.review.state!=='confirmed'||!LocalizationWorkspaceStore.acceptsTranslation(tasks[index],entry)).length,0);
+ const selected=tasks.filter((task,index)=>state.selected.has(index));
+ const groups=LocalizationWorkload.deliveryGroups(selected);
+ for(const group of groups)group.pending=group.items.reduce((count,task)=>count+task.entries.filter(entry=>requiresWork(entry)||!LocalizationWorkspaceStore.acceptsTranslation(task,entry)).length,0);
+ const unresolved=groups.reduce((count,group)=>count+group.pending,0);
  if(unresolved&&!allowUnresolved){
   const content=openDialog('仍有待处理问题，是否继续导出？');
+  if(groups.length>1)content.append(element('p','helper','Unity 需要分开导入，请依次保存 '+groups.length+' 份 ZIP（'+groups.map(group=>group.kind+' '+group.language).join('、')+'）。'));
   content.append(element('p','helper',`所选任务还有 ${unresolved} 句待处理或译文为空。选择“是”将忽略这些问题并导出当前内容，保留原有待处理状态。`));
   const actions=element('div','dialogbottom'),cancel=element('button','','否'),confirm=element('button','primary','是');
   cancel.addEventListener('click',closeDialog);confirm.addEventListener('click',()=>{closeDialog();attemptExport(true);});actions.append(cancel,confirm);content.append(actions);return;
  }
  exporting=true;const button=find('#loc-export');button.disabled=true;root.inert=true;setNotice('正在保存交付快照并导出…');
- try{await saveQueue.catch(()=>{});const data=await packet(unresolved?'draft':'ready');await exportPackage(data,Boolean(unresolved&&allowUnresolved));}
- catch(error){MidaDiagnostics.report(error);setNotice('导出失败，当前编辑保留：'+String(error)+(nativeApp?'':'。请通过 serve.py 启动本地编辑器。'));}
+ const paths=[];
+ try{
+  await saveQueue.catch(()=>{});
+  for(const {items,language,kind,pending} of groups){
+   const data=await packet(pending?'draft':'ready',items);
+   const path=await exportPackage(data,Boolean(pending&&allowUnresolved));
+   if(!path){if(paths.length)setNotice('已导出 '+paths.join('、')+'，从 '+kind+' '+language+' 开始取消导出。');return;}
+   paths.push(kind+' '+language+' '+path);
+  }
+  if(paths.length>1)setNotice('已分别导出 '+paths.join('、')+'。请将这 '+paths.length+' 份 ZIP 分别交给 Unity 导入。');
+ }
+ catch(error){MidaDiagnostics.report(error);setNotice((paths.length?'已导出 '+paths.join('、')+'。':'')+'导出失败，当前编辑保留：'+String(error)+(nativeApp?'':'。请通过 serve.py 启动本地编辑器。'));}
  finally{exporting=false;root.inert=Boolean(clearingCache);updateSummary();}
 }
 find('#loc-export').addEventListener('click',()=>attemptExport());
@@ -1917,6 +2443,138 @@ if(cacheChannel)cacheChannel.onmessage=event=>{
  clearingCache=true;storageReady=false;previewPlayer.video.pause();root.inert=true;
  setNotice('另一个编辑器页面正在清空所有空间。请等待该页面完成，再刷新此页面；本页已停止编辑和保存。');
 };
+function showArchiveAndClear(){
+ if(workspaceStore.tutorial){setNotice('请先退出使用教程，再在真实工作区执行归档备份与清空。');return;}
+ if(!nativeApp){setNotice('一键归档备份并清空工作区仅在桌面端支持。');return;}
+ if(historyView||historyBusy||importInProgress||switchingSpace||appUpdateInstalling||clearingCache||exporting||jsonBusy){setNotice('请先返回当前最新版本，并等待当前操作完成后再归档清空。');return;}
+ const content=openDialog('导出备份并清空工作区');
+ content.append(
+  element('p','helper','将自动把本地所有语言空间的最后一次备份翻译数据（各语种标准交付 ZIP + 完整工作区快照）与统计 Excel 整理为 1 个归档压缩包。'),
+  element('p','helper','导出完成后会自动从磁盘重新读取并逐项校验完整性（ZIP 解压、SHA-256、嵌套交付包与统计 Excel 结构）；只有校验全部通过才会清空工作区与全部缓存。中途出现任何错误或取消保存，都不会执行清理。')
+ );
+ if(editingEntries.size)content.append(element('p','helper pending',`提示：当前有 ${editingEntries.size} 条正在编辑但尚未点击“确定”的草稿。草稿文本会完整保存在归档快照与统计 Excel 中，标准交付 ZIP 仅包含已确定的译文。`));
+ const progress=element('p','helper');progress.setAttribute('role','status');
+ const actions=element('div','dialogbottom'),cancel=element('button','','取消'),confirm=element('button','primary','选择位置并导出清空');
+ confirm.id='loc-archive-clear-confirm';
+ cancel.addEventListener('click',closeDialog);
+ actions.append(cancel,confirm);content.append(progress,actions);
+ confirm.addEventListener('click',async()=>{
+  if(importInProgress||switchingSpace||appUpdateInstalling||clearingCache||exporting||jsonBusy)return;
+  exporting=true;root.inert=true;confirm.disabled=true;cancel.disabled=true;find('#loc-close').disabled=true;
+  previewPlayer.video.pause();
+  let exportSucceeded=false;
+  try{
+   progress.textContent='1 / 4 · 正在保存当前工作区并收集全部语言空间…';
+   await saveQueue.catch(()=>{});
+   if(tasks.length&&storageReady){const saved=await saveWorkspace('归档清空前');if(saved?.mediaWarning)throw new Error(saved.mediaWarning);}
+   const listed=await workspaceStore.spaces();
+   const spaceIds=[];
+   const addId=id=>{const value=typeof id==='string'?id:'';if(!spaceIds.includes(value))spaceIds.push(value);};
+   for(const id of listed)addId(id);
+   if(workspaceStore.spaceId)addId(workspaceStore.spaceId);
+   addId('');
+   const spaceRecords=[];
+   for(const sid of spaceIds){
+    let snapshot=null;
+    if(sid===(workspaceStore.spaceId||'')){
+     if(tasks.length)snapshot=captureWorkspace();
+    }else{
+     const store=new LocalizationWorkspaceStore();store.spaceId=sid;
+     const rec=await store.load();
+     if(rec?.snapshot?.tasks?.length)snapshot=rec.snapshot;
+    }
+    if(!snapshot?.tasks?.length)continue;
+    const displayId=sid||LocalizationWorkspaceStore.languageSpace(snapshot.tasks[0]?.language||'default')||'default';
+    spaceRecords.push({spaceId:displayId,spaceLabel:spaceLabel(displayId),snapshot});
+   }
+   if(!spaceRecords.length)throw new Error('当前所有语言空间均无翻译数据，未生成空归档，也未执行清空。');
+
+   progress.textContent='2 / 4 · 正在生成各语种标准交付包与统计 Excel…';
+   const exportedAt=new Date().toISOString();
+   const archiveSpaces=[];
+   for(const rec of spaceRecords){
+    const snap=rec.snapshot;
+    const baseLedger=LocalizationWorkload.migrateLedger(structuredClone(snap.workLedger||LocalizationWorkload.create()));
+    const zhTwLedger=snap.zhTwWorkLedger?LocalizationWorkload.migrateLedger(structuredClone(snap.zhTwWorkLedger)):null;
+    const ledgerForSnap=language=>language==='zh_tw'&&zhTwLedger?zhTwLedger:baseLedger;
+    const groups=LocalizationWorkload.deliveryGroups(snap.tasks);
+    const aligned=new Set();
+    for(const {items,language} of groups){
+     const ledger=ledgerForSnap(language);
+     if(!aligned.has(ledger)){
+      const scoped=snap.tasks.filter(task=>ledgerForSnap(task.language)===ledger);
+      LocalizationWorkload.alignSources(ledger,scoped,snap.currentManifest);
+      aligned.add(ledger);
+     }
+    }
+    const deliveries=[];
+    const snapRev=Math.max(Number(snap.exportSequence)||0,Number(snap.fileVersion?.revision)||1);
+    const snapTrad=LocalizationWorkspaceStore.traditionalVersions(snap);
+    for(const {items,language} of groups){
+     const ledger=ledgerForSnap(language);
+     const pendingCount=items.reduce((count,task)=>count+task.entries.filter(entry=>requiresWork(entry)||!LocalizationWorkspaceStore.acceptsTranslation(task,entry)).length,0);
+     const sources=new Map((ledger.sources||[]).filter(source=>source.language===language).map(source=>[source.partName,source.packageId]));
+     const parents=new Set(items.map(task=>sources.get(task.partName)));
+     const parentPackageId=(parents.size===1&&parents.values().next().value)||snapTrad?.[language]?.packageId||snap.currentPackageId;
+     const doc={
+      format:'mida-localization',formatVersion:1,projectId:snap.currentProjectId,parentPackageId,
+      fileVersion:{...(snap.fileVersion||{lineageId:snap.currentProjectId,revision:snapRev}),revision:snapRev},
+      deliveryState:pendingCount?'draft':'ready',
+      tasks:items.map(({dialogueReferenceImages,videoReferences,...task})=>{
+       const copy=structuredClone(task);
+       for(const entry of copy.entries)LocalizationTranslationIssues.forDelivery(entry);
+       return copy;
+      })
+     };
+     const packetData=await LocalizationWorkload.makePacket(ledger,doc,true);
+     deliveries.push(packetData);
+    }
+    archiveSpaces.push({spaceId:rec.spaceId,snapshot:snap,deliveries});
+   }
+
+   const {bytes:excelBytes}=await LocalizationExcel.createArchiveWorkbook(spaceRecords);
+   const stamp=exportedAt.replace(/[-:]/g,'').replace(/\..*/,'').replace('T','-');
+   const payload={
+    exportedAt,
+    archiveFileName:`MIDA-工作区归档备份-${stamp}.zip`,
+    excelFileName:`MIDA-工作量与译文统计-${stamp}.xlsx`,
+    excelBase64:LocalizationExcel.toBase64(excelBytes),
+    spaces:archiveSpaces
+   };
+
+   progress.textContent='3 / 4 · 请选择保存位置，保存后将自动校验归档完整性…';
+   const result=await invokeNative('export_workspace_archive',{payload});
+   if(!result){
+    setNotice('已取消归档导出，所有工作区数据与缓存均未清空。');
+    closeDialog();
+    return;
+   }
+   if(result.verified!==true)throw new Error('归档导出校验未返回通过结果，已终止清理。');
+   exportSucceeded=true;
+
+   progress.textContent='4 / 4 · 归档校验通过，正在清空所有工作区与缓存…';
+   clearingCache=true;storageReady=false;cacheChannel?.postMessage('clearing');
+   await saveQueue.catch(()=>{});
+   await workspaceStore.clearAll();
+   localStorage.removeItem(spacePreferenceKey);localStorage.removeItem(skippedUpdateKey);localStorage.removeItem(LocalizationVideoLibrary.storageKey);
+   knownSpaces.clear();originalSpaceLanguage=null;traditionalTarget='tc';
+   workspaceStore=new LocalizationWorkspaceStore();await workspaceStore.load();saveQueue=Promise.resolve();editRevision++;restoreWorkspace(null);storageReady=true;void videoLibrary.refresh(true);
+   clearingCache=false;closeDialog();
+   setNotice(`归档导出并校验通过（${result.deliveryCount} 份交付包、${result.snapshotCount} 份完整快照、1 份统计 Excel，共 ${result.totalTasks} 任务 / ${result.totalEntries} 条，SHA-256 ${String(result.sha256||'').slice(0,12)}），已保存至 ${result.path}；全部工作区与缓存已彻底清空，现在可直接导入新包。`);
+  }catch(error){
+   MidaDiagnostics.report(error);
+   if(exportSucceeded){
+    restoreWorkspace(null);storageReady=false;
+    progress.textContent='归档已保存并通过校验，但清空缓存未全部完成：'+String(error.message||error)+'。已停止自动保存，请重试清空。';
+   }else{
+    progress.textContent='归档导出或校验失败，未执行清空，原有数据完整保留：'+String(error.message||error);
+   }
+   confirm.disabled=false;cancel.disabled=false;find('#loc-close').disabled=false;
+  }finally{
+   exporting=false;clearingCache=false;root.inert=false;renderSpaces();updateSummary();
+  }
+ });
+}
 function showClearCache(){
  if(workspaceStore.tutorial){void MidaTutorial.reset();return;}
  if(historyView||historyBusy||importInProgress||switchingSpace||appUpdateInstalling||clearingCache){setNotice('请先返回当前最新版本，并等待当前操作完成后再清空缓存。');return;}
@@ -1929,7 +2587,7 @@ function showClearCache(){
   clearingCache=true;storageReady=false;root.inert=true;confirm.disabled=true;cancel.disabled=true;previewPlayer.video.pause();cacheChannel?.postMessage('clearing');progress.textContent='正在清空所有空间，请勿关闭窗口…';
   try{
    await saveQueue.catch(()=>{});await workspaceStore.clearAll();
-   localStorage.removeItem(spacePreferenceKey);localStorage.removeItem(skippedUpdateKey);localStorage.removeItem(LocalizationVideoLibrary.storageKey);knownSpaces.clear();originalSpaceLanguage=null;
+   localStorage.removeItem(spacePreferenceKey);localStorage.removeItem(skippedUpdateKey);localStorage.removeItem(LocalizationVideoLibrary.storageKey);knownSpaces.clear();originalSpaceLanguage=null;traditionalTarget='tc';
    workspaceStore=new LocalizationWorkspaceStore();await workspaceStore.load();saveQueue=Promise.resolve();editRevision++;restoreWorkspace(null);storageReady=true;void videoLibrary.refresh(true);
    clearingCache=false;closeDialog();setNotice('所有空间的数据、历史自动保存、备份和视频缓存已清空。');
   }catch(error){MidaDiagnostics.report(error);
@@ -1951,6 +2609,17 @@ find('#loc-settings').addEventListener('click',()=>{
  content.append(line,videoLine,element('p','helper','视频默认隐藏，点击“查看视频”显示。拖动分隔线调整大小，拖到最右侧（下方布局拖到底部）自动收起并暂停播放。视频按原比例完整显示；位置与大小随工作区保存。'),element('p','helper','支持语言、忽略包和角色映射来自 Unity 导出包，在翻译 App 中只读。'));
  const diagnostics=element('button','','日志与诊断');diagnostics.addEventListener('click',()=>{void MidaDiagnostics.show(openDialog('日志与诊断'));});content.append(diagnostics);
  const backups=element('button','','历史记录与自动备份');backups.addEventListener('click',showBackups);content.append(backups);
+ if(!workspaceStore.tutorial){
+  const tutorialButton=element('button','','使用教程');
+  tutorialButton.addEventListener('click',async()=>{
+   tutorialButton.disabled=true;
+   try{await workspaceInitialization;await MidaTutorial.enter();}
+   catch(error){MidaDiagnostics.report(error);setNotice('无法进入教程：'+error.message);}
+   finally{tutorialButton.disabled=false;}
+  });
+  content.append(tutorialButton);
+ }
+ const archiveAndClear=element('button','primary','导出备份并清空工作区');archiveAndClear.id='loc-archive-clear';archiveAndClear.addEventListener('click',showArchiveAndClear);content.append(archiveAndClear);
  const clearCache=element('button','danger','清空所有的缓存');clearCache.addEventListener('click',showClearCache);content.append(clearCache);
  if(nativeApp){const updates=element('button','','检查应用更新');updates.addEventListener('click',async()=>{await checkForAppUpdate();if(updateInfo?.available)showAppUpdate();else setNotice(find('#loc-app-update').textContent);});content.append(updates);}
 });
@@ -1969,7 +2638,7 @@ find('#loc-about').addEventListener('click',()=>{
  const content=openDialog('关于'),navigation=element('nav','about-nav'),repository=element('section'),instructions=element('section');navigation.setAttribute('aria-label','关于模块');
  const repositoryButton=element('button','','仓库'),instructionsButton=element('button','','使用说明');
  const selectModule=showRepository=>{repository.hidden=!showRepository;instructions.hidden=showRepository;repositoryButton.classList.toggle('primary',showRepository);instructionsButton.classList.toggle('primary',!showRepository);repositoryButton.setAttribute('aria-pressed',String(showRepository));instructionsButton.setAttribute('aria-pressed',String(!showRepository));};
- repositoryButton.addEventListener('click',()=>selectModule(true));instructionsButton.addEventListener('click',()=>selectModule(false));const tutorialButton=element('button','','使用教程');tutorialButton.addEventListener('click',()=>{closeDialog();if(workspaceStore.tutorial)MidaTutorial.enter();else MidaTutorial.welcome();});navigation.append(repositoryButton,instructionsButton,tutorialButton);content.append(navigation,repository,instructions);
+ repositoryButton.addEventListener('click',()=>selectModule(true));instructionsButton.addEventListener('click',()=>selectModule(false));navigation.append(repositoryButton,instructionsButton);content.append(navigation,repository,instructions);
  repository.append(element('h3','','仓库'),element('code','repository-address','https://github.com/UnityX103/MIDALocalizationTool'));
  const copy=element('button','','复制仓库地址');copy.addEventListener('click',async()=>{try{await navigator.clipboard.writeText('https://github.com/UnityX103/MIDALocalizationTool');copy.textContent='已复制';}catch{copy.textContent='复制失败，请选择地址手动复制';}});repository.append(copy,element('p','helper','版本更新历史 · 最近 5 条正式发布（按发布时间倒序）'));
  const history=element('div'),retry=element('button','','重新加载');repository.append(history,retry);
@@ -2037,7 +2706,7 @@ checkForAppUpdate=MidaDiagnostics.operation('updater.check',checkForAppUpdate);
 renderAll();
 const workspaceInitialization=initializeWorkspace();
 if(nativeApp){
- workspaceInitialization.then(async()=>{await checkForAppUpdate({startup:true});MidaTutorial.startupFinished();});
+ workspaceInitialization.then(()=>checkForAppUpdate({startup:true}));
  nativeApp.event.listen('mida-update-progress',event=>{
   const progress=find('#loc-update-progress');if(!progress)return;
   const {downloaded,total,source,phase}=event.payload;const channel=source==='cnb'?'CNB 国内节点':'GitHub';
@@ -2056,8 +2725,7 @@ if(nativeApp){
   finally{closing=false;}
  }).catch(error=>setNotice('退出保护初始化失败：'+String(error)));
 }
-if(!nativeApp)workspaceInitialization.then(()=>MidaTutorial.startupFinished());
-setInterval(()=>{presentPendingUpdate();MidaTutorial.maybeOffer();MidaTutorial.refreshHighlights();},1000);
+setInterval(()=>{presentPendingUpdate();if(MidaTutorial.active)MidaTutorial.refreshHighlights();},1000);
 window.addEventListener('beforeunload',event=>{if(importInProgress||jsonBusy||state.modified){event.preventDefault();event.returnValue='';}});
 document.addEventListener('keydown',event=>{if((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==='s'){event.preventDefault();attemptManualSave();}});
 })();

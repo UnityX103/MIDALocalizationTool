@@ -17,3 +17,5 @@ fs.copyFileSync(path.join(root, 'import-worker.js'), path.join(destination, 'imp
 fs.copyFileSync(path.join(root, 'LICENSE-UNICODE.txt'), path.join(destination, 'LICENSE-UNICODE.txt'));
 
 for (const file of ['diagnostics.js', 'feedback.js', 'video-library.js', 'tutorial.js', 'tutorial-media.js', 'tutorial.css']) fs.copyFileSync(path.join(root,file),path.join(destination,file));
+for (const file of ['fgui-preview.js', 'translation-issues.js']) fs.copyFileSync(path.join(root, file), path.join(destination, file));
+fs.cpSync(path.join(root, 'fgui-assets'), path.join(destination, 'fgui-assets'), { recursive: true });

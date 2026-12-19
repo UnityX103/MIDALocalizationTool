@@ -363,6 +363,7 @@ pub fn list_recordings(root: &Path, project: Option<&str>, space: &str, shared: 
                 found.push(json!({"projectId":project_id,"partName":part,"recordingId":recording,
                     "mediaId":media_id,"videoSha256":hash,"durationMs":metadata["durationMs"].as_u64(),
                     "chapterName":chapter,"chapterMapped":chapter_mapped,"recordedAtUtc":metadata["recordedAtUtc"].as_str(),
+                    "sourceHash":metadata["sourceHash"].as_str(),"catalogHash":metadata["catalogHash"].as_str(),
                     "mode":if video_only { VIDEO_ONLY } else { "mapped" },"spaceId":space,"shared":shared,
                     "displayName":metadata["displayName"].as_str()}));
             }

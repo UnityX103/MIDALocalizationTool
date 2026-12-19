@@ -5,7 +5,7 @@ globalThis.MidaTutorial = (() => {
  const projectId='mida-editor-tutorial-v1',lineageId='mida-editor-tutorial-lineage-v1';
  const metaKey='mida-localization-editor-tutorial-guide-v1',guideVersion=2;
  const lessons=['基本编辑','查看视频','导出交付'];
- let hooks,active=false,busy=false,startupReady=false,offerPending=false,step=0,mediaUrl=null,editStarted=false,deliveryPracticed=false,manualNavigation=false,lastScrollTarget=null;
+ let hooks,active=false,busy=false,step=0,mediaUrl=null,editStarted=false,deliveryPracticed=false,manualNavigation=false,lastScrollTarget=null;
  const panel=document.createElement('aside');panel.id='mida-tutorial-panel';panel.hidden=true;panel.setAttribute('aria-label','使用教程');
  const focusLayer=document.createElement('div');focusLayer.id='mida-tutorial-focus';focusLayer.hidden=true;focusLayer.setAttribute('aria-hidden','true');
  focusLayer.innerHTML='<svg width="100%" height="100%"><defs><mask id="mida-tutorial-spotlight"><rect width="100%" height="100%" fill="white"/><rect class="focus-hole" rx="10" fill="black"/></mask></defs><rect width="100%" height="100%" fill="rgba(4,13,18,.62)" mask="url(#mida-tutorial-spotlight)"/></svg><div class="tutorial-focus-ring"></div>';
@@ -55,9 +55,6 @@ globalThis.MidaTutorial = (() => {
   controls.append(button('退出',()=>exit(false)));panel.append(controls);setHighlights();
  }
  function configure(value){hooks=value;document.body.append(focusLayer,panel);let scheduled=false;const refresh=event=>{if(!active)return;if(['click','input','change'].includes(event?.type)&&!panel.contains(event.target)){manualNavigation=false;if(step===0&&event.target?.id==='loc-edit-0'){editStarted=true;deliveryPracticed=false;}}if(scheduled)return;scheduled=true;requestAnimationFrame(()=>{scheduled=false;setHighlights();});};document.addEventListener('click',refresh);document.addEventListener('input',refresh);document.addEventListener('change',refresh);document.addEventListener('scroll',refresh,true);window.addEventListener('resize',refresh);}
- function startupFinished(){startupReady=true;const m=meta();offerPending=m.version!==guideVersion||!['completed','skipped'].includes(m.status);maybeOffer();}
- function maybeOffer(){if(!startupReady||!offerPending||active||busy||hooks.blocked())return;offerPending=false;welcome();}
- function welcome(){const content=hooks.dialog('使用教程');content.classList.add('tutorial-welcome');content.append(el('h3','三步学会基本操作'),el('p','编辑一句 → 查看视频 → 导出交付。'),el('p','全程静音，练习数据保存在独立教程空间。'));const actions=el('div',undefined,'dialogbottom'),m=meta();actions.append(button(m.version===guideVersion&&['active','paused'].includes(m.status)?'继续教程':'开始教程',()=>enter(),true),button('稍后',()=>{remember('skipped');hooks.close();}));content.append(actions);}
  async function enter(){
   if(active){render();return;}if(busy)throw new Error('请等待当前操作完成');hooks.close();if(hooks.blocked())throw new Error('请先完成当前操作或更新提示');busy=true;let entered=false;
   try{const m=meta(),fresh=m.version!==guideVersion||m.status==='completed';await hooks.enter();entered=true;if(fresh)await hooks.reset();await hooks.load();step=fresh?0:Math.max(0,Math.min(lessons.length-1,m.step||0));editStarted=false;deliveryPracticed=!fresh&&Boolean(m.delivered);manualNavigation=false;lastScrollTarget=null;active=true;document.body.classList.add('mida-tutorial-active');panel.hidden=false;remember('active');render();}
@@ -79,5 +76,5 @@ globalThis.MidaTutorial = (() => {
  return {format:'mida-localization-workspace',version:1,tasks:[task],drafts:[],importedTranslations:[],currentProjectId:projectId,currentManifest:manifest,currentPackageId:manifest.packageId,fileVersion,exportSequence:0,workLedger:ledger,previews,previewPlayer:{expanded:false,positions:{}},state:{...initialState,active:0,selected:[0]}};
  }
  function media(reference){if(!reference?.mediaId?.startsWith('tutorial-'))throw new Error('不是教程媒体');if(!mediaUrl){const bytes=Uint8Array.from(atob(MidaTutorialMediaBase64),x=>x.charCodeAt(0));mediaUrl=URL.createObjectURL(new Blob([bytes],{type:'video/mp4'}));}return {url:mediaUrl};}
- return {projectId,configure,startupFinished,maybeOffer,welcome,enter,exit,reset,openFeedback,delivery,snapshot,media,get active(){return active;},refreshHighlights:setHighlights};
+ return {projectId,configure,enter,exit,reset,openFeedback,delivery,snapshot,media,get active(){return active;},refreshHighlights:setHighlights};
 })();
